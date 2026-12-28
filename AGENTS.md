@@ -25,9 +25,12 @@ For people and coding agents alike. [The design](docs/fieldroom-design.md) is th
 | `examples/inspections` | The example app, its screen tests and the installed-app tests |
 | `django-fieldroom` | The Django package, imported as `fieldroom`, and its tests |
 | `examples/inspections-server` | The Django project that the tests use |
+| `tools/local`, `Makefile` | Builds, tests and compares the apps on your machine |
 | `docs/adr`, `docs/milestones` | Decisions, and what was shown on which platform |
 
 ## Commands
+
+`make verify` runs what a change needs. These are the single commands behind it:
 
 ```sh
 scripts/install-nsh.sh                                      # the pinned nsh, into .nsh-dist
@@ -44,6 +47,19 @@ nsh test examples/inspections --target linux --headless     # or macos, android
 - **Always give `nsh test` a `--target`.** Without one, NSH gives the app no data folder, and every test of ours fails.
 - An `nsh test` starts each app with an empty folder. That a draft survives a restart is only shown by the
   installed-app tests, `examples/inspections/tests/installed_*`. Each says at its top how to run it.
+
+## Local verification before CI
+
+Start with [the local workflow](docs/local-verification.md). `make doctor` says what this machine can do.
+
+- While you work, run the smallest checks that exercise your change. Before an authorized push, run `make verify`: it builds and tests every
+  affected target that this machine has. For a change to an app, install and use the actual build (`make test-installed`).
+- For a claim about feasibility or performance, run the comparison on one machine (`make compare`).
+- Fix what fails here before you push, and run the affected checks again. Don't push intermediate changes just to start CI. It's for
+  independent verification, the platforms you don't have, and regressions. Keep its required checks as they are.
+- Say what couldn't be checked, and which job covers it. Skipped, blocked and not run are never a pass. Report what still fails.
+- A new target, or a changed build or CI command, changes its local equivalent, the guide and its table of jobs in the same pull request.
+- Put the local evidence in the pull request. The guide has a short form for it.
 
 ## Tests
 

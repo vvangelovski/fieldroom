@@ -1,0 +1,13 @@
+{
+ "platform": "android",
+ "candidate": "c",
+ "scenarios": {
+  "R10": {
+   "result": "fail",
+   "why": "Failure: these aren't the rows of a US keyboard: {}",
+   "seconds": 19.1
+  }
+ },
+ "measured": null,
+ "tree": null
+}

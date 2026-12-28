@@ -1,0 +1,26 @@
+{
+ "platform": "android",
+ "candidate": "a",
+ "scenarios": {
+  "R10": {
+   "result": "pass",
+   "observed": {
+    "the field, and where the keyboard starts": [
+     [
+      79,
+      868,
+      1002,
+      1047
+     ],
+     1517
+    ],
+    "typed by finger": "Belt",
+    "after turning, resuming and killing": "Belt Replace belt",
+    "observers": 1
+   },
+   "seconds": 30.8
+  }
+ },
+ "measured": null,
+ "tree": null
+}
