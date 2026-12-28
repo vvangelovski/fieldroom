@@ -16,56 +16,10 @@ use std::{
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
-use crate::schema;
-
-/// Answers as they were last saved for a job.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Draft {
-    /// The job's opaque id.
-    pub job_id: String,
-    /// The answers, as the form gave them.
-    pub answers: Value,
-    /// How many times this draft was saved. It only counts saves on this device, and has nothing
-    /// to do with the revision of a record on the server.
-    pub version: i64,
-}
+use crate::{Draft, StoreError, schema};
 
 /// What an observer hears: the draft as stored, `None` without one, or why it can't be read.
 pub type DraftUpdate = Result<Option<Draft>, StoreError>;
-
-/// Why the store couldn't do something.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum StoreError {
-    /// The database's folder or file can't be used.
-    Open(String),
-    /// A newer version of the app wrote this database.
-    TooNew {
-        /// The version of the schema in the file.
-        found: u32,
-        /// The newest version this app knows.
-        supported: u32,
-    },
-    /// SQLite reported an error.
-    Database(String),
-    /// The store was closed.
-    Closed,
-}
-
-impl fmt::Display for StoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Open(reason) => write!(f, "the store can't be opened: {reason}"),
-            Self::TooNew { found, supported } => write!(
-                f,
-                "a newer app wrote this store (schema {found}, this app knows {supported})"
-            ),
-            Self::Database(reason) => write!(f, "the store failed: {reason}"),
-            Self::Closed => f.write_str("the store is closed"),
-        }
-    }
-}
-
-impl std::error::Error for StoreError {}
 
 impl From<rusqlite::Error> for StoreError {
     fn from(error: rusqlite::Error) -> Self {
@@ -379,15 +333,7 @@ impl Worker {
             .query_row([job_id], |row| Ok((row.get(0)?, row.get(1)?)))
             .optional()?;
         found
-            .map(|(answers, version)| {
-                Ok(Draft {
-                    job_id: job_id.to_owned(),
-                    answers: serde_json::from_str(&answers).map_err(|error| {
-                        StoreError::Database(format!("the draft of {job_id} is damaged: {error}"))
-                    })?,
-                    version,
-                })
-            })
+            .map(|(answers, version)| Draft::from_stored(job_id, &answers, version))
             .transpose()
     }
 
