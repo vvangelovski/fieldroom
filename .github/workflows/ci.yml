@@ -1,0 +1,147 @@
+# The core's tests, then the example app on each platform: its screen tests, and the packaged app
+# used with the keyboard, killed and started again. What a job doesn't check isn't supported.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97 --profile minimal
+      - run: rustup toolchain install stable --component rustfmt,clippy && rustup default stable
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p fieldroom-core --all-targets --locked -- -D warnings
+      - run: cargo test -p fieldroom-core --locked
+      # The oldest Rust that Cargo.toml promises.
+      - run: cargo +1.97 check -p fieldroom-core --locked
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --component clippy && rustup default stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: linux-${{ hashFiles('Cargo.lock', 'examples/**/nsh.lock', 'scripts/install-nsh.sh') }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev xvfb dbus-x11 at-spi2-core gir1.2-atspi-2.0 python3-gi xdotool imagemagick
+          scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
+          echo "$RUNNER_TEMP/nsh/nsh/bin" >> "$GITHUB_PATH"
+      - run: nsh check examples/inspections
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: nsh test examples/inspections --target linux --headless
+      - run: nsh package examples/inspections --target linux
+      - name: Use the packaged app, kill it and start it again
+        run: |
+          app=$(find examples/inspections/.nsh/out -type f -perm -u+x ! -name '*.so*' ! -name '*.tar.gz' | head -1)
+          dbus-run-session -- xvfb-run -s '-screen 0 1280x1024x24' \
+            /usr/bin/python3 examples/inspections/tests/installed_linux.py "$app" pictures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux
+          path: pictures
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable && rustup default stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: macos-${{ hashFiles('Cargo.lock', 'examples/**/nsh.lock', 'scripts/install-nsh.sh') }}
+      - run: |
+          scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
+          echo "$RUNNER_TEMP/nsh/nsh/bin" >> "$GITHUB_PATH"
+      - run: nsh test examples/inspections --target macos
+      - run: nsh package examples/inspections --target macos
+      - name: Install the app, use it, kill it and start it again
+        run: |
+          find examples/inspections/.nsh/out -maxdepth 2
+          cp -R "$(find examples/inspections/.nsh/out -name '*.app' -maxdepth 2 | head -1)" /Applications/
+          swift examples/inspections/tests/installed_macos.swift "/Applications/Fieldroom Inspections.app" "$PWD/pictures"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos
+          path: pictures
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      IMAGE: system-images;android-34;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install stable && rustup default stable
+          rustup target add x86_64-linux-android aarch64-linux-android
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: android-${{ hashFiles('Cargo.lock', 'examples/**/nsh.lock', 'scripts/install-nsh.sh') }}
+      - name: Install nsh and what the emulator needs
+        run: |
+          scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
+          echo "$RUNNER_TEMP/nsh/nsh/bin" >> "$GITHUB_PATH"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --licenses > /dev/null || true
+          "$tools/sdkmanager" "platforms;android-36" "build-tools;35.0.1" platform-tools emulator "$IMAGE" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # Lets the emulator use the machine's virtualization.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          echo no | "$tools/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
+      # The first is the phone's processor, which the emulator can't run. It only shows that it builds.
+      - run: nsh package examples/inspections --target android --abi arm64-v8a
+      - run: nsh package examples/inspections --target android --abi x86_64
+      - name: Start the emulator
+        run: |
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+      - name: Install the app, use it, kill it and start it again
+        run: |
+          find examples/inspections/.nsh/out -maxdepth 2
+          python3 examples/inspections/tests/installed_android.py \
+            "$(find examples/inspections/.nsh/out -name '*.apk' | head -1)" pictures
+      - run: nsh test examples/inspections --target android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android
+          path: pictures
