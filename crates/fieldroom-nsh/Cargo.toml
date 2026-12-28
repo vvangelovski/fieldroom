@@ -1,0 +1,19 @@
+[package]
+name = "fieldroom-nsh"
+description = "Gives the screens of an NSH app Fieldroom's core, as typed operations and subscriptions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fieldroom-core = { path = "../fieldroom-core" }
+# Pinned together with the nsh command: see docs/adr/0002-pin-nsh.md.
+nsh-core = "=0.11.1"
+# Only its channels, to bring what the store's thread says to NSH's thread.
+tokio = { version = "1", default-features = false, features = ["sync"] }
