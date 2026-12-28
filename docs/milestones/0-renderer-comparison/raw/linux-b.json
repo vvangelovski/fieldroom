@@ -1,0 +1,131 @@
+{
+ "platform": "linux",
+ "candidate": "b",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 1.1
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 24654 was killed, process 24782 shows the same draft",
+   "seconds": 2.3
+  },
+  "R03": {
+   "result": "pass",
+   "observed": "Killed with a save waiting: kept 'Replace belt'. Killed at four other moments: kept [9, 9, 9, 9] of 9 characters more",
+   "seconds": 7.8
+  },
+  "R04": {
+   "result": "pass",
+   "observed": "The first read was late. Kept 'quick brown fox jumps' and the choice",
+   "seconds": 3.9
+  },
+  "R04-long": {
+   "result": "fail",
+   "why": "Failure: “Save again” doesn't help once the lock is gone: ['Can’t read the draft: the store failed: database is locked']",
+   "seconds": 13.2
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 112.2 ms",
+   "seconds": 16.7
+  },
+  "R06": {
+   "result": "pass",
+   "observed": "Nothing crossed over in three rounds, on the screen or in the store",
+   "seconds": 6.6
+  },
+  "R07": {
+   "result": "pass",
+   "observed": "Not saved: the store failed: database is locked",
+   "seconds": 23.0
+  },
+  "R08": {
+   "result": "pass",
+   "observed": {
+    "package_sha256": "9f88089787c1208d5db2b5ce936633e596920fed00e67d7abbc1d130c02b264a",
+    "build": "Build linux-4-b",
+    "process": 26853,
+    "label": "Technician notes c0c34c",
+    "request": {
+     "path": "/definition",
+     "bytes": 477,
+     "sha256": "7aaff99bec674f50"
+    },
+    "refused": {
+     "E-duplicate": "Form C stays: the new form can't be used: two fields are called notes",
+     "E-malformed": "Form C stays: the new form can't be used: it isn't complete JSON",
+     "E-oversized": "Form C stays: the new form can't be used: it's larger than 65536 bytes"
+    }
+   },
+   "seconds": 12.0
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose. From the notes to closing: ['Notes', 'Check answers', 'Queue', 'Send queued']",
+   "seconds": 3.2
+  },
+  "R11": {
+   "result": "fail",
+   "why": "Failure: after the server moved the notes up, they're still read after the choices",
+   "seconds": 7.9
+  },
+  "R12": {
+   "result": "gap",
+   "why": "Screen reaches http: allowed, file: allowed, store: allowed. The server saw the request",
+   "seconds": 2.6
+  },
+  "R13": {
+   "result": "pass",
+   "observed": {
+    "1,005 Cyrillic letters": {
+     "code points kept": 1000,
+     "a prefix": true
+    },
+    "999 letters and 😀": {
+     "code points kept": 1000,
+     "a prefix": true
+    },
+    "998 letters and 👩‍🔧 (3 code points)": {
+     "code points kept": 998,
+     "a prefix": true
+    },
+    "1,005 times 😀": {
+     "code points kept": 1000,
+     "a prefix": true
+    }
+   },
+   "seconds": 7.1
+  },
+  "offline": {
+   "result": "pass",
+   "observed": "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server",
+   "seconds": 4.0
+  }
+ },
+ "measured": null,
+ "tree": [
+  "application: 'org.fieldroom.renderer_b'",
+  "frame: 'renderer_b'",
+  "heading: 'Conveyor 4, east hall'",
+  "push button: 'Close inspection'",
+  "push button: 'Other job'",
+  "push button: 'Reload form'",
+  "push button: 'Check observers'",
+  "push button: 'Test tools'",
+  "panel: 'Form A, from the server'",
+  "panel: 'Not checked'",
+  "panel: 'Build linux-4-b'",
+  "panel: 'Equipment inspection'",
+  "panel: 'Result'",
+  "radio button: 'Pass'",
+  "radio button: 'Needs repair' checked",
+  "text: 'Notes' = 'Replace belt'",
+  "panel: 'Saved on device'",
+  "push button: 'Check answers'",
+  "push button: 'Queue'",
+  "push button: 'Send queued'"
+ ]
+}

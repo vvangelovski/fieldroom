@@ -1,0 +1,121 @@
+{
+ "platform": "macos",
+ "candidate": "b",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 2.1
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 4023 was killed, process 4035 shows the same draft",
+   "seconds": 4.9
+  },
+  "R03": {
+   "result": "pass",
+   "observed": "Killed with a save waiting: kept 'Replace belt'. Killed at four other moments: kept [9, 9, 9, 9] of 9 characters more",
+   "seconds": 17.9
+  },
+  "R04": {
+   "result": "pass",
+   "observed": "The first read was late. Kept 'quick brown fox jumps' and the choice",
+   "seconds": 8.5
+  },
+  "R04-long": {
+   "result": "fail",
+   "why": "Failure: “Save again” doesn't help once the lock is gone: ['Can’t read the draft: the store failed: database is locked']",
+   "seconds": 16.6
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 24.8 ms",
+   "seconds": 10.6
+  },
+  "R06": {
+   "result": "pass",
+   "observed": "Nothing crossed over in three rounds, on the screen or in the store",
+   "seconds": 10.8
+  },
+  "R07": {
+   "result": "pass",
+   "observed": "Not saved: the store failed: database is locked",
+   "seconds": 27.2
+  },
+  "R08": {
+   "result": "pass",
+   "observed": {
+    "package_sha256": "f7e1598682cb99d7d821f6b4015d44d4ef785a2615adf5a9e1a306921b89626b",
+    "build": "Build 52296000354-b",
+    "process": 5693,
+    "label": "Technician notes 77357a",
+    "request": {
+     "path": "/definition",
+     "bytes": 477,
+     "sha256": "068dea1b4d4ea7d7"
+    },
+    "refused": {
+     "E-duplicate": "Form C stays: the new form can't be used: two fields are called notes",
+     "E-malformed": "Form C stays: the new form can't be used: it isn't complete JSON",
+     "E-oversized": "Form C stays: the new form can't be used: it's larger than 65536 bytes"
+    }
+   },
+   "seconds": 14.9
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose, one Tab to the notes and four to closing. macOS isn't told where the focus is: Tab never got there, only to ['renderer_b', 'renderer_b', 'Notes', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'Notes', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b']",
+   "seconds": 17.3
+  },
+  "R10": {
+   "result": "untested",
+   "why": "only on Android",
+   "seconds": 0.0
+  },
+  "R11": {
+   "result": "pass",
+   "observed": "The field itself has no name, only the group around it. Roles, names, the chosen value, the status and the error ('Not saved: the store failed: database is locked') are in the tree",
+   "seconds": 11.4
+  },
+  "R12": {
+   "result": "gap",
+   "why": "Screen reaches http: allowed, file: allowed, store: allowed. The server saw the request",
+   "seconds": 4.5
+  },
+  "R13": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for the composed letter",
+   "seconds": 35.2
+  },
+  "offline": {
+   "result": "pass",
+   "observed": "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server",
+   "seconds": 7.5
+  }
+ },
+ "measured": null,
+ "tree": [
+  "AXWindow AXStandardWindow: 'renderer_b'",
+  "AXGroup: 'renderer_b'",
+  "AXGroup AXLandmarkBanner: 'Conveyor 4, east hall'",
+  "AXStaticText: 'Equipment inspection'",
+  "AXGroup: 'Result'",
+  "AXRadioButton: 'Pass'",
+  "AXRadioButton: 'Needs repair' checked",
+  "AXGroup: 'Notes'",
+  "AXTextField named by the group around it: 'Notes' = 'Replace belt'",
+  "AXStaticText: 'Saved on device'",
+  "AXButton: 'Check answers'",
+  "AXButton: 'Queue'",
+  "AXButton: 'Send queued'",
+  "AXButton: 'Close inspection'",
+  "AXButton: 'Other job'",
+  "AXButton: 'Reload form'",
+  "AXButton: 'Check observers'",
+  "AXButton: 'Test tools'",
+  "AXStaticText: 'Form A, from this device'",
+  "AXStaticText: 'Not checked'",
+  "AXStaticText: 'Build 52296000354-b'",
+  "AXStaticText: 'renderer_b'"
+ ]
+}

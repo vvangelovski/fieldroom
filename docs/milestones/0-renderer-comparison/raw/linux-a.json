@@ -1,0 +1,143 @@
+{
+ "platform": "linux",
+ "candidate": "a",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 1.4
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 29026 was killed, process 29066 shows the same draft",
+   "seconds": 2.7
+  },
+  "R03": {
+   "result": "pass",
+   "observed": "Killed with a save waiting: kept 'Replace belt'. Killed at four other moments: kept [9, 9, 9, 9] of 9 characters more",
+   "seconds": 9.5
+  },
+  "R04": {
+   "result": "pass",
+   "observed": "The first read was late. Kept 'quick brown fox jumps' and the choice",
+   "seconds": 4.3
+  },
+  "R04-long": {
+   "result": "fail",
+   "why": "Failure: “Save again” doesn't help once the lock is gone: ['Can’t read the draft: the store failed: database is locked']",
+   "seconds": 13.6
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 1.2 ms",
+   "seconds": 4.4
+  },
+  "R06": {
+   "result": "pass",
+   "observed": "Nothing crossed over in three rounds, on the screen or in the store",
+   "seconds": 7.6
+  },
+  "R07": {
+   "result": "pass",
+   "observed": "Not saved: the store failed: database is locked",
+   "seconds": 23.6
+  },
+  "R08": {
+   "result": "pass",
+   "observed": {
+    "package_sha256": "97c2367b6b13ecf1b42e0e4a03187351e66991c54fedbc91fb32bfe567c3009e",
+    "build": "Build linux-4-a",
+    "process": 29679,
+    "label": "Technician notes b9be96",
+    "request": {
+     "path": "/definition",
+     "bytes": 477,
+     "sha256": "b723428791274144"
+    },
+    "refused": {
+     "E-duplicate": "Form C stays: the new form can't be used: two fields are called notes",
+     "E-malformed": "Form C stays: the new form can't be used: it isn't complete JSON",
+     "E-oversized": "Form C stays: the new form can't be used: it's larger than 65536 bytes"
+    }
+   },
+   "seconds": 12.2
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose. From the notes to closing: ['Notes', 'Check answers', 'Queue', 'Send queued']",
+   "seconds": 3.1
+  },
+  "R11": {
+   "result": "pass",
+   "observed": "Roles, names, the chosen value, the status and the error ('Not saved: the store failed: database is locked') are in the tree",
+   "seconds": 9.0
+  },
+  "R12": {
+   "result": "pass",
+   "observed": "Screen reaches http: denied (ERR_ACCESS_DENIED), file: denied (ERR_ACCESS_DENIED), store: denied (ERR_ACCESS_DENIED). The server saw no request",
+   "seconds": 3.4
+  },
+  "R13": {
+   "result": "pass",
+   "observed": {
+    "1,005 Cyrillic letters": {
+     "code points kept": 1000,
+     "a prefix": true
+    },
+    "999 letters and 😀": {
+     "code points kept": 1000,
+     "a prefix": true
+    },
+    "998 letters and 👩‍🔧 (3 code points)": {
+     "code points kept": 998,
+     "a prefix": true
+    },
+    "1,005 times 😀": {
+     "code points kept": 1000,
+     "a prefix": true
+    }
+   },
+   "seconds": 6.9
+  },
+  "offline": {
+   "result": "pass",
+   "observed": "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server",
+   "seconds": 4.3
+  }
+ },
+ "measured": null,
+ "tree": [
+  "application: 'org.fieldroom.renderer-a'",
+  "frame: 'Renderer A'",
+  "heading: 'Conveyor 4, east hall'",
+  "label: 'Equipment inspection'",
+  "label: 'Result'",
+  "grouping: 'Result'",
+  "radio button: 'Pass'",
+  "label: 'Pass'",
+  "radio button: 'Needs repair' checked",
+  "label: 'Needs repair'",
+  "label: 'Notes'",
+  "text: 'Notes' = 'Replace belt'",
+  "label: 'Saved on device'",
+  "push button: 'Check answers'",
+  "label: 'Check answers'",
+  "push button: 'Queue'",
+  "label: 'Queue'",
+  "push button: 'Send queued'",
+  "label: 'Send queued'",
+  "push button: 'Close inspection'",
+  "label: 'Close inspection'",
+  "push button: 'Other job'",
+  "label: 'Other job'",
+  "push button: 'Reload form'",
+  "label: 'Reload form'",
+  "push button: 'Test tools'",
+  "label: 'Test tools'",
+  "push button: 'Check observers'",
+  "label: 'Check observers'",
+  "label: 'Not checked'",
+  "label: 'Form A, from the server'",
+  "label: 'Build linux-4-a'"
+ ]
+}

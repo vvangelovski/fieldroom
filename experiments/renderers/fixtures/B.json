@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "revision": "B",
+  "resource": "jobs",
+  "operation": "inspect",
+  "operation_version": 1,
+  "title": "Equipment inspection",
+  "fields": [
+    {
+      "key": "notes",
+      "kind": "text",
+      "label": "Technician notes",
+      "required": false,
+      "max_length": 1000
+    },
+    {
+      "key": "result",
+      "kind": "choice",
+      "label": "Result",
+      "required": true,
+      "options": [
+        {
+          "value": "pass",
+          "label": "Pass"
+        },
+        {
+          "value": "repair",
+          "label": "Needs repair"
+        },
+        {
+          "value": "inaccessible",
+          "label": "Unable to access"
+        }
+      ]
+    }
+  ]
+}

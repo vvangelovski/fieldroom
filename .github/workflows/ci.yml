@@ -29,6 +29,8 @@ jobs:
       - run: cargo test -p fieldroom-core --locked
       # The oldest Rust that Cargo.toml promises.
       - run: cargo +1.97 check -p fieldroom-core --locked
+      # The local workflow's own tests: docs/local-verification.md.
+      - run: python3 -m unittest discover -s tools/local
 
   django:
     runs-on: ubuntu-24.04
@@ -120,6 +122,12 @@ jobs:
           find .nsh/out -maxdepth 2
           cp -R "$(find .nsh/out -name '*.app' -maxdepth 2 | head -1)" /Applications/
           swift examples/inspections/tests/installed_macos.swift "/Applications/Fieldroom Inspections.app" "$PWD/pictures"
+      # The step above left the app's data, and the local workflow doesn't touch what it didn't make.
+      - name: The same with the command that people use on their own Mac
+        run: |
+          rm -rf "$HOME/Library/Application Support/org.fieldroom.inspections"
+          python3 -m unittest discover -s tools/local
+          make test-installed CANDIDATE=example
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

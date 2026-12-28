@@ -1,0 +1,51 @@
+# How long the clients of experiments/renderers take to build. Each platform's three on one machine.
+# Not part of CI. Start it by hand, or change the script on the experiment's own branch.
+name: Renderer build times
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-3cuotu]
+    paths: [experiments/renderers/tests/build_times.py, .github/workflows/renderers-build-times.yml]
+permissions:
+  contents: read
+concurrency:
+  group: renderers-build-times-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: "0"
+jobs:
+  time:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos, android]
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: experiments/renderers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          date +%s > "$RUNNER_TEMP/start"
+          rustup toolchain install stable --profile minimal && rustup default stable
+          rustup target add x86_64-linux-android aarch64-linux-android
+          (cd bridge/rust && rustup toolchain install)
+          ../../scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
+          ./install-flutter.sh "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nsh/nsh/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "toolchains: $(( $(date +%s) - $(cat "$RUNNER_TEMP/start") )) s"
+      - if: matrix.platform == 'android'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.1" > /dev/null
+      - run: |
+          uname -a; rustc -V; flutter --version; nsh --version
+          [ ${{ matrix.platform }} = macos ] && sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize || { lscpu | grep 'Model name'; nproc; free -g; }
+          mkdir results
+          python3 tests/build_times.py ${{ matrix.platform }} results/build-times.json
+      - if: always()
+        run: cat results/build-times.json
