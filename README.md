@@ -15,6 +15,7 @@ only checks declarations so far, nothing talks to a server, and nothing is publi
 - `fieldroom-nsh` offers that to screens written in TSX for [Native Shell](https://github.com/longbridge/nsh).
 - An [example app](examples/inspections) with one form. Its draft is still there after the app is killed.
 - [`django-fieldroom`](django-fieldroom), where a Django project declares what an app may show, and an [example project](examples/inspections-server).
+- [The protocol](protocol/README.md) between the two, as examples. Nothing speaks it yet.
 - [What was tested, and on what](docs/milestones/0-nsh-feasibility.md).
 
 ## Read more

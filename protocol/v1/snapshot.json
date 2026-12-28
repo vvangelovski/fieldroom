@@ -1,0 +1,21 @@
+{
+  "resource": "jobs",
+  "manifest_revision": "4c1f0f0b8a3e",
+  "workspace": "default",
+  "account": {"id": "7", "label": "ana"},
+  "taken_at": "2026-12-28T08:15:30.250000Z",
+  "records": [
+    {
+      "id": "17",
+      "revision": "17",
+      "values": {"asset_label": "Pump 3", "due_at": "2026-12-28T09:00:00Z", "status": "assigned"},
+      "actions": ["inspect"]
+    },
+    {
+      "id": "18",
+      "revision": "1",
+      "values": {"asset_label": "Каиш 皮带", "due_at": "2026-12-28T10:30:00Z", "status": "assigned"},
+      "actions": []
+    }
+  ]
+}

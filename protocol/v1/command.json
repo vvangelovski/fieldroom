@@ -1,0 +1,13 @@
+{
+  "command": {
+    "command_id": "74f54bc7-a280-4f97-9da7-63d7d51908a8",
+    "base_revision": "17",
+    "action_version": 1,
+    "answers": {"result": "repair", "notes": "Replace belt"}
+  },
+  "receipt": {
+    "command_id": "74f54bc7-a280-4f97-9da7-63d7d51908a8",
+    "outcome": "accepted",
+    "revision": "18"
+  }
+}
