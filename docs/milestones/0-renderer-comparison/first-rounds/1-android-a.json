@@ -1,0 +1,110 @@
+{
+ "platform": "android",
+ "candidate": "a",
+ "scenarios": {
+  "R01": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the notes to be '', not 'Notes'",
+   "seconds": 73.2
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 6203 was killed, process 6557 shows the same draft",
+   "seconds": 29.5
+  },
+  "R03": {
+   "result": "pass",
+   "observed": "Killed with a save waiting: kept 'Replace belt'. Killed at four other moments: kept [9, 9, 9, 9] of 9 characters more",
+   "seconds": 95.5
+  },
+  "R04": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for  'Saved on device'. On the screen: ['Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Result', 'Pass', 'Pass', 'Needs repair', 'Needs repair', 'Notes', 'Notes', 'Draft, not saved yet', 'Check answers', 'Check answers', 'Queue', 'Queue', 'Send queued', 'Send queued', 'Close inspection', 'Close inspection', 'Other job', 'Other job', 'Reload form', 'Reload form', 'Test tools', 'Test tools', 'Check observers', 'Check observers', 'Not checked', 'Form A, from this device', 'Build 52272325031-a']",
+   "seconds": 90.3
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 25.3 ms",
+   "seconds": 35.7
+  },
+  "R06": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for  'Not started'. On the screen: ['Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Result', 'Pass', 'Pass', 'Needs repair', 'Needs repair', 'Notes', 'Notes', 'Saved on device', 'Check answers', 'Check answers', 'Queue', 'Queue', 'Send queued', 'Send queued', 'Close inspection', 'Close inspection', 'Other job', 'Other job', 'Reload form', 'Reload form', 'Test tools', 'Test tools', 'Check observers', 'Check observers', 'Not checked', 'Form A, from the server', 'Build 52272325031-a']",
+   "seconds": 91.5
+  },
+  "R07": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for  'Saved on device'. On the screen: ['Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Result', 'Pass', 'Pass', 'Needs repair', 'Needs repair', 'Notes', 'Notes', 'Not saved: the store failed: database is locked', 'Save again', 'Save again', 'Check answers', 'Check answers', 'Queue', 'Queue', 'Send queued', 'Send queued', 'Close inspection', 'Close inspection', 'Other job', 'Other job', 'Reload form', 'Reload form', 'Test tools', 'Test tools', 'Check observers', 'Check observers', 'Not checked', 'Form A, from the server', 'Build 52272325031-a']",
+   "seconds": 121.2
+  },
+  "R08": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for  'Form B, from the server'. On the screen: ['Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Result', 'Pass', 'Pass', 'Needs repair', 'Needs repair', 'Notes', 'Notes', 'Saved on device', 'Check answers', 'Check answers', 'Queue', 'Queue', 'Send queued', 'Send queued', 'Close inspection', 'Close inspection', 'Other job', 'Other job', 'Reload form', 'Reload form', 'Test tools', 'Test tools', 'Check observers', 'Check observers', 'Not checked', 'Form A, from the server', 'Build 52272325031-a']",
+   "seconds": 94.8
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose. From the notes to closing: ['', 'Check answers', 'Queue', 'Send queued']",
+   "seconds": 34.8
+  },
+  "R10": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the notes to be 'Notes Replace belt', not ' Replace belt'",
+   "seconds": 86.0
+  },
+  "R11": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for radio 'Unable to access'. On the screen: ['Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Result', 'Pass', 'Pass', 'Needs repair', 'Needs repair', 'Notes', 'Notes', 'Not saved: the store failed: database is locked', 'Save again', 'Save again', 'Check answers', 'Check answers', 'Queue', 'Queue', 'Send queued', 'Send queued', 'Close inspection', 'Close inspection', 'Other job', 'Other job', 'Reload form', 'Reload form', 'Test tools', 'Test tools', 'Check observers', 'Check observers', 'Not checked', 'Form A, from the server', 'Build 52272325031-a']",
+   "seconds": 118.8
+  },
+  "R12": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for button 'Probe limits'. On the screen: ['Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Result', 'Pass', 'Pass', 'Needs repair', 'Needs repair', 'Notes', 'Notes', 'Saved on device', 'Check answers', 'Check answers', 'Queue', 'Queue', 'Send queued', 'Send queued', 'Close inspection', 'Close inspection', 'Other job', 'Other job', 'Reload form', 'Reload form', 'Test tools', 'Test tools', 'Check observers', 'Check observers', 'Not checked', 'Form A, from the server', 'Build 52272325031-a']",
+   "seconds": 90.7
+  },
+  "R13": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for the text",
+   "seconds": 42.0
+  },
+  "offline": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for  'Queued on device'. On the screen: ['Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Result', 'Pass', 'Pass', 'Needs repair', 'Needs repair', 'Notes', 'Notes', 'Saved on device', 'Check answers', 'Check answers', 'Queue', 'Queue', 'Send queued', 'Send queued', 'Close inspection', 'Close inspection', 'Other job', 'Other job', 'Reload form', 'Reload form', 'Test tools', 'Test tools', 'Check observers', 'Check observers', 'Not checked', 'Form A, from the server', 'Build 52272325031-a']",
+   "seconds": 90.6
+  }
+ },
+ "measured": null,
+ "tree": [
+  "android.widget.TextView: 'Conveyor 4, east hall'",
+  "android.view.ViewGroup: 'Equipment inspection'",
+  "android.view.ViewGroup: 'Result'",
+  "android.widget.RadioGroup: 'Result'",
+  "android.widget.RadioButton: 'Pass'",
+  "android.view.ViewGroup: 'Pass'",
+  "android.widget.RadioButton: 'Needs repair' checked",
+  "android.view.ViewGroup: 'Needs repair'",
+  "android.view.ViewGroup: 'Notes'",
+  "android.widget.FrameLayout: 'Notes'",
+  "android.widget.EditText: '' = 'Replace belt'",
+  "android.view.ViewGroup: 'Saved on device'",
+  "android.widget.Button: 'Check answers'",
+  "android.view.ViewGroup: 'Check answers'",
+  "android.widget.Button: 'Queue'",
+  "android.view.ViewGroup: 'Queue'",
+  "android.widget.Button: 'Send queued'",
+  "android.view.ViewGroup: 'Send queued'",
+  "android.widget.Button: 'Close inspection'",
+  "android.view.ViewGroup: 'Close inspection'",
+  "android.widget.Button: 'Other job'",
+  "android.view.ViewGroup: 'Other job'",
+  "android.widget.Button: 'Reload form'",
+  "android.view.ViewGroup: 'Reload form'",
+  "android.widget.Button: 'Test tools'",
+  "android.view.ViewGroup: 'Test tools'",
+  "android.widget.Button: 'Check observers'",
+  "android.view.ViewGroup: 'Check observers'",
+  "android.view.ViewGroup: 'Not checked'",
+  "android.view.ViewGroup: 'Form A, from the server'",
+  "android.view.ViewGroup: 'Build 52272325031-a'"
+ ]
+}

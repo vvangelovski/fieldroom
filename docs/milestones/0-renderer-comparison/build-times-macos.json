@@ -1,0 +1,73 @@
+{
+ "machine": "macOS-15.8.3-arm64-arm-64bit-Mach-O",
+ "processors": 3,
+ "target": "macos",
+ "seconds": {
+  "a": {
+   "first, with downloads": [
+    787.4
+   ],
+   "clean": [
+    759.4,
+    825.1,
+    707.6
+   ],
+   "a label changed": [
+    2.3,
+    1.0,
+    0.9,
+    0.9,
+    0.9
+   ],
+   "the core changed": [
+    201.8,
+    205.3,
+    232.3
+   ]
+  },
+  "b": {
+   "first, with downloads": [
+    218.5
+   ],
+   "clean": [
+    171.9,
+    163.0,
+    159.2
+   ],
+   "a label changed": [
+    47.4,
+    42.6,
+    42.1,
+    34.2,
+    44.3
+   ],
+   "the core changed": [
+    40.7,
+    26.8,
+    28.8
+   ]
+  },
+  "c": {
+   "first, with downloads": [
+    71.8
+   ],
+   "clean": [
+    74.3,
+    69.2,
+    67.6
+   ],
+   "a label changed": [
+    48.6,
+    47.2,
+    49.2,
+    45.5,
+    43.1
+   ],
+   "the core changed": [
+    44.3,
+    45.3,
+    41.1
+   ]
+  }
+ }
+}
