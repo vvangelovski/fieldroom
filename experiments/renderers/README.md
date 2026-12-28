@@ -32,7 +32,8 @@ dbus-run-session -- xvfb-run python3 tests/installed.py linux a <unpacked folder
 (cd dart_core && dart test)                    # C's core
 (cd bridge && dart test)                       # the same contract against fieldroom-core
 (cd rust && cargo test)
-(cd flutter/ui && flutter test)                # the screen with a scripted store
+(cd flutter/ui && flutter test)                # the Flutter screen, with a scripted store
+(cd nsh && nsh test . --target linux --headless) # the NSH screen, with the real one
 python3 tests/offline.py results/offline.json rust/target/debug/commands
 ```
 
