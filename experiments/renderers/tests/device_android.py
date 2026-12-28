@@ -15,14 +15,15 @@ import zipfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from device import Device, Failure, Node, wait
+from device import Device, Failure, Lock, Node, wait
 
 FAMILY = "org.fieldroom.renderer"
 ROLES = {
     "android.widget.Button": "button", "android.widget.RadioButton": "radio", "android.widget.EditText": "field",
     "android.widget.TextView": "text", "android.widget.RadioGroup": "group",
 }
-KEYS = {"tab": "KEYCODE_TAB", "down": "KEYCODE_DPAD_DOWN", "space": "KEYCODE_SPACE", "end": "KEYCODE_MOVE_END"}
+KEYS = {"tab": "KEYCODE_TAB", "down": "KEYCODE_DPAD_DOWN", "space": "KEYCODE_SPACE", "end": "KEYCODE_MOVE_END",
+        "delete": "KEYCODE_DEL"}
 
 
 def adb(*command, check=True):
@@ -56,6 +57,7 @@ class Android(Device):
         if self.app:
             self.kill()
             shell("pm", "clear", self.app)
+            time.sleep(1)  # It also removes the app's task, and takes what's started meanwhile with it.
             return
         for line in shell("pm", "list", "packages", FAMILY).splitlines():
             adb("uninstall", line.removeprefix("package:"))
@@ -65,8 +67,13 @@ class Android(Device):
         shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
 
     def start(self):
-        shell("am", "start-activity", "-n", self.activity)
-        return wait("the process", self.pid, 60)
+        for _ in range(3):
+            shell("am", "start-activity", "-n", self.activity)
+            try:
+                return wait("the process", self.pid, 10)
+            except Failure as error:
+                print(f"start again: {error}", flush=True)
+        raise Failure("the app doesn't start")
 
     def pid(self):
         return shell("pidof", self.app, check=False) or None
@@ -165,26 +172,48 @@ class Android(Device):
         return "mInputShown=true" in shell("dumpsys", "input_method")
 
     def keyboard_top(self):
-        return min((node["bounds"][1] for node in self._keyboard_nodes() if node["description"] or node["text"]), default=None)
+        """Where the part of it that takes touches starts."""
+        region = re.search(r"touchable region=SkRegion\(\(\d+,(\d+),", shell("dumpsys", "window", "InputMethod"))
+        return region and int(region.group(1))
+
+    def rows(self):
+        """
+        The keys aren't among the nodes, but what they type is. Space, v, g and y are above each
+        other, so this goes up through them. Gives the heights of the three rows of letters.
+        """
+        width, height = (int(side) for side in re.findall(r"\d+", shell("wm", "size").splitlines()[-1]))
+        hits, before = {}, ""
+        for y in range(height - 170, self.keyboard_top(), -45):
+            shell("input", "tap", str(int(width * 0.52)), str(y))
+            time.sleep(0.3)
+            now = self.see_notes().value
+            letter = now[len(before):].strip().lower()[-1:]
+            before = now
+            if hits.get("y") and letter != "y":
+                break
+            if letter:
+                hits.setdefault(letter, []).append(y)
+        for _ in range(len(before) + 2):
+            self.key("delete")
+        self.notes_are("")
+        if set(hits) != set("vgy"):
+            raise Failure(f"these aren't the rows of a US keyboard: {hits}")
+        return width, [sum(hits[letter]) // len(hits[letter]) for letter in "ygv"]
 
     def touch(self, text, saved, picture):
-        shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
         seen = {}
         try:
             self.press(self.see_notes())
             wait("the software keyboard", self.keyboard, 30)
             time.sleep(1)
             picture("keyboard-up")
-            keys = {node["description"].lower() or node["text"].lower(): node["bounds"] for node in self._keyboard_nodes()}
             field, top = self.see_notes(), self.keyboard_top()
             seen["the field, and where the keyboard starts"] = [field.bounds, top]
-            if top and field.bounds[1] >= top:
-                raise Failure(f"the keyboard is over the notes: {seen}")
-            if missing := set("belt") - set(keys):
-                raise Failure(f"the keyboard's keys {missing} aren't in {sorted(keys)}")
-            for letter in "belt":
-                left, upper, right, lower = keys[letter]
-                shell("input", "tap", str((left + right) // 2), str((upper + lower) // 2))
+            if not top or field.bounds[1] >= top:
+                raise Failure(f"the keyboard is over the notes, or can't be found: {seen}")
+            width, (upper, middle, lower) = self.rows()
+            for x, y in ((0.6, lower), (0.25, upper), (0.9, middle), (0.45, upper)):  # b, e, l, t
+                shell("input", "tap", str(int(width * x)), str(y))
                 time.sleep(0.2)
             typed = wait("what the fingers typed", lambda: (n := self.see_notes()).value.lower() == "belt" and n.value, 20)
             seen["typed by finger"] = typed
@@ -220,11 +249,7 @@ class Android(Device):
                 raise Failure(f"chosen: {self.chosen()}")
         finally:
             shell("settings", "put", "system", "user_rotation", "0")
-            shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
         return seen | {"after turning, resuming and killing": final, "observers": 1}
-
-    def _keyboard_nodes(self):
-        return self._all(lambda package: package not in (self.app, "com.android.systemui", "com.google.android.apps.nexuslauncher"))
 
     # The package and the store
 
@@ -276,9 +301,14 @@ class Android(Device):
             if not line and holder.poll() is not None:
                 raise Failure("the store couldn't be locked")
         self._give_back()
-        try:
-            yield
-        finally:
+
+        def let_go():
             holder.stdin.write(b"ROLLBACK;\n.quit\n")
             holder.stdin.close()
             holder.wait(30)
+
+        held = Lock(let_go)
+        try:
+            yield held
+        finally:
+            held.release()

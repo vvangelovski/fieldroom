@@ -1,5 +1,5 @@
 """
-R01 to R13 of the brief, the offline command on an installed app, and nothing about one platform or
+R01 to R13 of the brief, R04-long, the offline command on an installed app, and nothing about one platform or
 candidate. A scenario returns what it observed. It raises Failure when something isn't as it must
 be, and Untested when this platform's driver can't try it.
 """
@@ -124,20 +124,17 @@ def r04(app, server, picture):
     begin(app, server)
     fill(app)
     app.kill()
-    with app.lock():
+    with app.lock() as held:
         app.start()
+        held.release_after(3)  # The core waits for 5 s. R04-long is about more than that.
         app.see_notes()
         delayed = app.find("Loading") is not None
         app.press(app.see_notes())
         app.key("end")
         app.type("quick brown")
-    # The core gives up on the lock after 5 s, and then the person has to ask again.
-    retried = wait("a save, or an offer to try again", lambda: app.find(SAVED) or app.find("Save again"), 30 * app.slow)
-    if retried.name == "Save again":
-        app.press(retried)
     app.see(SAVED)
     typed = app.see_notes().value
-    if "quick brown" not in typed.replace(NOTES, ""):
+    if "quick brown" not in typed.replace(NOTES, "").lower():  # A Mac may start it with a capital.
         raise Failure(f"what was typed early is gone: {typed!r}")
     app.type(" fox jumps")
     app.see(SAVED)
@@ -146,8 +143,29 @@ def r04(app, server, picture):
     restart(app)
     app.notes_are(final)
     expect("chosen", app.chosen(), ["Needs repair"])
-    late = "late, and had to be repeated by hand" if retried.name == "Save again" else "late" if delayed else "not late"
-    return f"The first read was {late}. Kept {final!r} and the choice"
+    return f"The first read was {'late' if delayed else 'not late'}. Kept {final!r} and the choice"
+
+
+def r04_long(app, server, picture):
+    """Not of the brief: the lock outlasts the store's patience while it's being opened."""
+    begin(app, server)
+    fill(app)
+    app.kill()
+    with app.lock():
+        app.start()
+        app.see_notes()
+        time.sleep(7)
+        app.write("!")
+    time.sleep(1)
+    said = wait("a save, or an offer to try again", lambda: app.find(SAVED) or app.find("Save again"), 30 * app.slow)
+    again = said.name == "Save again"
+    if again:
+        app.press(said)
+        time.sleep(2)
+    if not app.find(SAVED):
+        picture("stuck")
+        raise Failure(f"“Save again” doesn't help once the lock is gone: {[n.name for n in app.nodes() if 'read' in n.name]}")
+    return f"Saved {'after “Save again”' if again else 'by itself'} once the lock was gone"
 
 
 def r05(app, server, picture):
@@ -228,7 +246,8 @@ def r08(app, server, picture):
     app.see("Form B, from the server")
     asked = server.wait(lambda entry: entry.get("fixture") == "B")
     field = app.see_notes()
-    expect("the notes' name", field.name, label)
+    if field.name != label and not (app.platform == "macos" and app.find(label)):  # See R11.
+        raise Failure(f"the notes are called {field.name!r}, not {label!r}")
     new = app.see("Unable to access", "radio")
     if not app.is_above(field, new):
         raise Failure("the order didn't change")
@@ -383,8 +402,9 @@ def r13(app, server, picture):
     app.choose("Pass")
     app.press(app.see_notes())
     if not hasattr(app, "paste"):
-        app.type("x" * 1005)
-        wait("the text", lambda: (n := app.notes()) and len(n.value) >= 1000, 60 * app.slow)
+        for typed in range(67, 1006, 67):  # `input text` loses a part of a long one.
+            app.type("x" * 67)
+            wait("the text", lambda typed=typed: (n := app.notes()) and len(n.value) >= min(typed, 1000), 20 * app.slow)
         app.see(SAVED)
         expect("length", len(values(app)["notes"]), 1000)
         return "Typed 1,005 ASCII characters, 1,000 were kept. This driver can't enter other characters"
@@ -408,7 +428,9 @@ def r13(app, server, picture):
         if len(kept) > 1000:
             raise Failure(f"{name}: {len(kept)} code points, more than Django takes")
     if hasattr(app, "compose"):
-        app.compose()
+        begin(app, server)  # The field is full, and takes no more.
+        app.press(app.see_notes())
+        result["composing"] = app.compose()
         app.see(SAVED)
     return result
 
@@ -435,6 +457,6 @@ def offline(app, server, picture):
 
 
 ALL = {
-    "R01": r01, "R02": r02, "R03": r03, "R04": r04, "R05": r05, "R06": r06, "R07": r07, "R08": r08,
+    "R01": r01, "R02": r02, "R03": r03, "R04": r04, "R04-long": r04_long, "R05": r05, "R06": r06, "R07": r07, "R08": r08,
     "R09": r09, "R10": r10, "R11": r11, "R12": r12, "R13": r13, "offline": offline,
 }

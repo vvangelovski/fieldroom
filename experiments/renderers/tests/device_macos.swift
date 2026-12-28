@@ -100,7 +100,7 @@ func answer(_ request: [String: Any]) -> [String: Any] {
         let focused = value(root, kAXFocusedUIElementAttribute).map { $0 as! AXUIElement }
         var out: [[String: Any]] = []
         for window in (value(root, kAXWindowsAttribute) as? [AXUIElement]) ?? [] { walk(window, 0, focused, &out) }
-        return ["nodes": out]
+        return ["nodes": out, "focus": focused.map { node($0, 0, nil) } ?? [:]]
     case "key":
         press(request["code"] as! Int, CGEventFlags(rawValue: UInt64(request["flags"] as? Int ?? 0)))
     case "type":

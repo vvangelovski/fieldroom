@@ -19,12 +19,19 @@ ROLES = {
     "AXButton": "button", "AXRadioButton": "radio", "AXTextArea": "field", "AXTextField": "field",
     "AXStaticText": "text", "AXHeading": "heading", "AXGroup": "group", "AXRadioGroup": "group",
 }
+FIELDS = ("AXTextArea", "AXTextField")
 COMMAND, OPTION = 1 << 20, 1 << 19
 KEYS = {"tab": (48, 0), "down": (125, 0), "space": (49, 0), "end": (125, COMMAND), "paste": (9, COMMAND)}
 
 
+def within(inner, outer):
+    middle = [(inner[0] + inner[2]) / 2, (inner[1] + inner[3]) / 2]
+    return outer[0] <= middle[0] <= outer[2] and outer[1] <= middle[1] <= outer[3]
+
+
 class MacOS(Desktop):
     platform = "macos"
+    unsaid_focus = False
     memory_metric = "physical footprint from proc_pid_rusage"
 
     def __init__(self, candidate, package):
@@ -85,13 +92,17 @@ class MacOS(Desktop):
 
     def nodes(self):
         found = []
-        for raw in self.ask("tree")["nodes"]:
+        tree = self.ask("tree")
+        focus = tree["focus"].get("bounds")
+        for raw in tree["nodes"]:
             role = ROLES.get(raw["raw"], "other")
             name = raw["description"] or raw["title"]
             if raw["subrole"] == "AXHeading":
                 role = "heading"
             if role == "field":
                 name = name or raw["placeholder"]
+                # The focus of a field being edited is in the system's editor inside it.
+                raw["focused"] |= tree["focus"].get("raw") in FIELDS and within(focus, raw["bounds"])
             elif role in ("text", "heading"):
                 name = name or raw["value"]
             found.append(Node(
@@ -100,7 +111,8 @@ class MacOS(Desktop):
         return found
 
     def diagnose(self):
-        return "\n".join(json.dumps(raw, ensure_ascii=False) for raw in self.ask("tree")["nodes"][:60])
+        tree = self.ask("tree")
+        return "\n".join(json.dumps(raw, ensure_ascii=False) for raw in [tree["focus"], *tree["nodes"][:40]])
 
     def press(self, node):
         left, top, right, bottom = node.bounds
@@ -112,6 +124,18 @@ class MacOS(Desktop):
 
     def type(self, text):
         self.ask("type", text=text)
+
+    def write(self, text):
+        """As everywhere, but goes on if macOS doesn't say where the focus is. The text shows whether it was there."""
+        self.press(self.see_notes())
+        try:
+            wait("the focus", lambda: (n := self.notes()) and n.focused, 3)
+        except Failure:
+            if not self.unsaid_focus:
+                print(f"macOS says that the focus is elsewhere: {self.ask('tree')['focus']}", flush=True)
+            self.unsaid_focus = True
+        self.key("end")
+        self.type(text)
 
     def paste(self, text):
         self.ask("copy", text=text)

@@ -26,11 +26,11 @@ def small(picture, to):
 
 
 def main(folder):
-    for file in sorted(Path(folder).glob("*.json")):
-        print(f"=== {file.name}")
+    for file in sorted(Path(folder).rglob("*.json")):
+        print(f"=== {'-'.join(file.relative_to(folder).parts)}")
         print(file.read_text())
     with tempfile.TemporaryDirectory() as scratch:
-        for picture in sorted(Path(folder).glob("*.png")):
+        for picture in sorted(Path(folder).rglob("*.png")):
             to = Path(scratch) / f"{picture.stem}.jpg"
             if any(part in picture.name for part in WANTED) and small(picture, to):
                 print(f"--- picture {to.name}")

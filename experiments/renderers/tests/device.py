@@ -3,6 +3,7 @@
 import hashlib
 import sqlite3
 import tempfile
+import threading
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -37,6 +38,22 @@ def wait(what, look, seconds=20, pause=0.05):
         if time.monotonic() > end:
             raise Failure(f"waited {seconds} s for {what() if callable(what) else what}")
         time.sleep(pause)
+
+
+class Lock:
+    """Lets go once, at the end or earlier."""
+
+    def __init__(self, let_go):
+        self._let_go = let_go
+        self._once = threading.Lock()
+
+    def release(self):
+        with self._once:
+            let_go, self._let_go = self._let_go, lambda: None
+            let_go()
+
+    def release_after(self, seconds):
+        threading.Timer(seconds, self.release).start()
 
 
 class Device:
@@ -180,10 +197,11 @@ class Desktop(Device):
     @contextmanager
     def lock(self):
         """Another process holds SQLite's write lock, which is a real reason for a save to wait or fail."""
-        database = sqlite3.connect(self.folder() / "fieldroom" / "drafts.sqlite3", isolation_level=None)
+        store = self.folder() / "fieldroom" / "drafts.sqlite3"
+        database = sqlite3.connect(store, isolation_level=None, check_same_thread=False)
         database.execute("BEGIN IMMEDIATE")
+        held = Lock(database.close)  # Which rolls back.
         try:
-            yield
+            yield held
         finally:
-            database.execute("ROLLBACK")
-            database.close()
+            held.release()
