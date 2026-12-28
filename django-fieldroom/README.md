@@ -2,8 +2,8 @@
 
 The server's side of [Fieldroom](../README.md): declare what a native app may show, and what people may do with it.
 
-**It isn't ready for use.** It serves what you declare to a signed-in user, but takes no answers yet. No app speaks to it, nothing is published
-on PyPI, and names can still change.
+**It isn't ready for use.** It serves what you declare and takes answers, but no app speaks to it yet. Nothing is published on PyPI, and names can
+still change.
 
 ## Declare a resource
 
@@ -33,7 +33,8 @@ class MyJobs(Resource):
 - **Only what `fields` names leaves the server**, and only for the records that `get_queryset()` returns. Neither has a default.
 - **The model needs a whole number that every write advances**, called `revision` unless you say otherwise. It keeps somebody from overwriting a
   change they haven't seen. That includes writes in the admin, `queryset.update()` and `bulk_update()`, which don't call `save()`.
-- **The action calls your service**, which decides if the change is allowed.
+- **The action calls your service**, which decides if the change is allowed. Raise a `ValidationError` for what the person can correct, and
+  `PermissionDenied` for what they may not do. If the revision is the same afterwards, everything is undone.
 - Raise an action's `version` when the same answers would mean something else.
 
 `manage.py check` refuses what can't work.
@@ -79,7 +80,18 @@ Don't go by a cookie there: these views have no CSRF protection. If your project
 
 [The protocol](../protocol/README.md) says what is served. A person gets 250 records of a resource at most, and an error above that.
 
+A command is done once, however often it's sent. Its receipt is stored in the same transaction as your change, so `migrate` adds a table.
+[Record 10](../docs/adr/0010-receipts.md) has the order in which things are checked. **Use PostgreSQL** where two people can change the same
+record: SQLite can't lock a row.
+
 ## Test
 
 `scripts/test-django.sh`, from the repository's folder, needs [uv](https://docs.astral.sh/uv/). It runs on Python 3.10 with Django 5.2, or on what you name:
 `scripts/test-django.sh 3.14 6.1`.
+
+On SQLite it skips the tests of commands that meet. To run them, name a PostgreSQL server where it may make a database:
+
+```sh
+docker run --rm -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16
+FIELDROOM_DB=postgresql PGHOST=localhost PGUSER=postgres scripts/test-django.sh
+```

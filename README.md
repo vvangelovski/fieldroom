@@ -7,7 +7,7 @@ The dispatcher sees the result in Django. If the job was given to somebody else 
 technician is told.
 
 **That's the goal, not what's here.** Fieldroom is at milestone 0, a test of whether the architecture can work. The Django package
-serves records but takes no answers yet, no app talks to a server, and nothing is published. Don't use it with real data.
+serves records and takes answers, but no app talks to it yet, and nothing is published. Don't use it with real data.
 
 ## What's here
 

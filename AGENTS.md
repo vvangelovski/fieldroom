@@ -53,7 +53,7 @@ nsh test examples/inspections --target linux --headless     # or macos, android
 - Find controls by role and label, as a screen reader does. If that's hard, the screen needs work, not the test.
 - A new kind of control also goes into the installed-app tests. NSH's own accessibility tree can look right while the
   platform's isn't.
-- Tests of concurrency in Django run on PostgreSQL. SQLite ignores `select_for_update()`.
+- Tests of concurrency in Django run on PostgreSQL. SQLite ignores `select_for_update()`. [How to run them](django-fieldroom/README.md#test).
 - Never skip a test to get a green run.
 
 ## Changes of the protocol

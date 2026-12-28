@@ -92,6 +92,11 @@ def encode_time(value):
     return value.astimezone(utc.utc).isoformat().replace("+00:00", "Z")
 
 
+def not_found():
+    # The same for what doesn't exist and for what's somebody else's.
+    return ProtocolError("not_found", "There's nothing here for you.")
+
+
 def _malformed(message):
     return ProtocolError("malformed_request", message)
 

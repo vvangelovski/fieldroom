@@ -129,15 +129,15 @@ class SnapshotTests(ApiTestCase):
             self.assertNotIn("Rude", json.dumps(self.get(path)))
 
     def test_250_records_and_not_one_more(self):
-        def add(count):
+        def add(ids):
             WorkOrder.objects.bulk_create(
-                WorkOrder(asset_label="Fan", due_at=DUE, technician=self.ana) for _ in range(count)
+                WorkOrder(pk=pk, asset_label="Fan", due_at=DUE, technician=self.ana) for pk in ids
             )
 
-        add(249)
+        add(range(1000, 1249))
         with self.assertNumQueries(2):  # The user and the records.
             self.assertEqual(len(self.get("resources/jobs")["records"]), 250)
-        add(1)
+        add([2000])
         error = self.refused(self.client.get("/fieldroom/v1/resources/jobs", headers=ANA), "too_many_records")
         self.assertEqual(error, example("errors.json")["too_many_records"]["body"]["error"])
 
