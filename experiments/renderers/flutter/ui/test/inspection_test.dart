@@ -252,7 +252,9 @@ void main() {
     expect(paste('${'x' * 999}e\u0301').text, 'x' * 999);
   });
 
-  testWidgets('on macOS, a group has the name that the engine leaves off the field', (tester) async {
+  testWidgets('on macOS, a group has the name and the text that the engine leaves off the field', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     final field = fixture('A').fields.last;
     final controller = TextEditingController();
@@ -264,7 +266,13 @@ void main() {
         ),
       ),
     );
-    expect(find.bySemanticsLabel(field.label), findsNWidgets(2));
+    controller.text = 'Replace belt';
+    await tester.pump();
+    final group = tester.getSemantics(find.bySemanticsLabel(field.label).first).getSemanticsData();
+    expect(
+      (group.label, group.value, group.flagsCollection.isTextField),
+      (field.label, 'Replace belt', false),
+    );
     semantics.dispose();
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

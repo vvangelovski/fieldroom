@@ -359,6 +359,8 @@ def r10(app, server, picture):
 def r11(app, server, picture):
     begin(app, server)
     fill(app)
+    restart(app)
+    app.notes_are(NOTES)
     tree = [f"{n.raw}: {n.name!r}{f' = {n.value!r}' if n.role == 'field' else ''}{' checked' if n.checked else ''}"
             for n in app.nodes() if n.name or n.role == "field"]
     app.tree = tree
@@ -372,6 +374,8 @@ def r11(app, server, picture):
             problems.append(f"no {role or 'text'} called {name!r}")
     if app.chosen() != ["Needs repair"]:
         problems.append(f"chosen: {app.chosen()}")
+    if getattr(app, "unread", False):
+        problems.append("the text in the notes isn't in the tree before somebody goes there")
     with app.lock():
         app.write("!")
         error = app.see(contains="Not saved", seconds=40).name

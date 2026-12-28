@@ -22,7 +22,8 @@ Short, in order. The report has the results.
 12. **R12 has a result of its own, "gap"**: the screen reached what ADR 0005 keeps from it. That's not a broken scenario and not a pass.
 13. **R04-long isn't in the brief.** The lock there outlasts the 5 s that the store waits while it's being opened. R04 itself lets go earlier, so
     that a slow emulator doesn't turn one into the other.
-14. **On macOS a group around Flutter's text field has its name**, because the engine leaves it off the field. R11 still asks for the field's own.
+14. **On macOS a group around Flutter's text field has its name and its text.** The engine leaves out the name always, and the text until the field had
+    the focus. R11 still asks for the field's own. The driver goes into the field to read it, because the text is on the screen.
 15. **R10 takes the emulator's hardware keyboard away**, and runs last. With it, Android only shows the toolbar of the keyboard on the screen, also if
     `hw.keyboard` is off.
 16. **The keys of Android's keyboard aren't among the accessibility nodes.** The driver finds the rows by what a tap on each types.

@@ -48,36 +48,52 @@ jobs:
   macos:
     runs-on: macos-15
     timeout-minutes: 150
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: packages
+      - run: swiftc -typecheck tests/device_macos.swift
+      # What was built from the same sources is used again, with the build id it has.
+      - id: nsh
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: out
-          key: renderer-macos-all-${{ hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/*.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**', 'experiments/renderers/bridge/**', 'experiments/renderers/flutter/**', 'experiments/renderers/dart_core/**') }}
-      - name: Build all three
-        if: steps.packages.outputs.cache-hit != 'true'
+          path: out/a.tar
+          key: renderer-macos-nsh-${{ hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**') }}
+      - id: flutter
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            out/b.tar
+            out/c.tar
+          key: renderer-macos-flutter-${{ hashFiles('crates/**', 'experiments/renderers/*.sh', 'experiments/renderers/rust/**', 'experiments/renderers/bridge/**', 'experiments/renderers/flutter/**', 'experiments/renderers/dart_core/**') }}
+      - name: Build A
+        if: steps.nsh.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install stable --profile minimal && rustup default stable
           ../../scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
-          ./install-flutter.sh "$RUNNER_TEMP"
-          export PATH="$RUNNER_TEMP/nsh/nsh/bin:$RUNNER_TEMP/flutter/bin:$PATH"
-          (cd bridge/rust && rustup toolchain install)
-          mkdir -p "$GITHUB_WORKSPACE/out"
-          pack() { tar -cf "$GITHUB_WORKSPACE/out/$1.tar" -C "$(dirname "$2")" "$(basename "$2")"; }
-          pack a "$(./build.sh a macos "$GITHUB_RUN_ID-a" | tail -1)"
-          pack b "$(env -u CARGO_TARGET_DIR ./build.sh b macos "$GITHUB_RUN_ID-b" | tail -1)"
-          pack c "$(./build.sh c macos "$GITHUB_RUN_ID-c" | tail -1)"
-          python3 tests/contents.py "$GITHUB_WORKSPACE"/out/*
-      - if: steps.packages.outputs.cache-hit != 'true'
+          export PATH="$RUNNER_TEMP/nsh/nsh/bin:$PATH" CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          tests/pack.sh a "$GITHUB_WORKSPACE/out"
+      - if: steps.nsh.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: out
-          key: ${{ steps.packages.outputs.cache-primary-key }}
+          path: out/a.tar
+          key: ${{ steps.nsh.outputs.cache-primary-key }}
+      - name: Build B and C
+        if: steps.flutter.outputs.cache-hit != 'true'
+        run: |
+          ./install-flutter.sh "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          (cd bridge/rust && rustup toolchain install)
+          tests/pack.sh b "$GITHUB_WORKSPACE/out"
+          tests/pack.sh c "$GITHUB_WORKSPACE/out"
+      - if: steps.flutter.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            out/b.tar
+            out/c.tar
+          key: ${{ steps.flutter.outputs.cache-primary-key }}
+      - run: python3 tests/contents.py "$GITHUB_WORKSPACE"/out/*
       - name: Use the installed apps
         run: |
           for package in "$GITHUB_WORKSPACE"/out/*.tar; do sudo tar -xf "$package" -C /Applications; done

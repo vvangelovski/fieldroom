@@ -45,11 +45,21 @@ func walk(_ element: AXUIElement, _ depth: Int, _ focused: AXUIElement?, _ out: 
 }
 
 func press(_ key: Int, _ flags: CGEventFlags = []) {
-    for down in [true, false] {
-        let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: down)
+    // The key of the modifier goes down too, because Flutter keeps track of it by its own events. The
+    // lower bits say that it's the left one.
+    let modifier: (key: CGKeyCode, bits: UInt64)? =
+        flags.contains(.maskCommand) ? (55, 0x8) : flags.contains(.maskAlternate) ? (58, 0x20) : nil
+    let held = CGEventFlags(rawValue: flags.rawValue | (modifier?.bits ?? 0))
+    func post(_ key: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
         event?.flags = flags
         event?.post(tap: .cghidEventTap)
+        pause(0.02)
     }
+    if let modifier { post(modifier.key, true, held) }
+    post(CGKeyCode(key), true, held)
+    post(CGKeyCode(key), false, held)
+    if let modifier { post(modifier.key, false, []) }
     pause(0.1)
 }
 

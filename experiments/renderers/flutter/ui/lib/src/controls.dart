@@ -82,10 +82,20 @@ class NotesField extends StatelessWidget {
     ),
   );
 
-  /// Flutter 3.50.4 gives a text field no name in macOS's accessibility tree. So a group around it
-  /// has the name there. Elsewhere it would be read twice.
+  /// In macOS's accessibility tree, Flutter 3.50.4 gives a text field no name, and no text before it
+  /// had the focus. So a group around it has both there. Elsewhere they would be read twice.
   Widget _named(Widget child) => defaultTargetPlatform == TargetPlatform.macOS
-      ? Semantics(label: field.label, container: true, explicitChildNodes: true, child: child)
+      ? ListenableBuilder(
+          listenable: controller,
+          builder: (_, child) => Semantics(
+            label: field.label,
+            value: controller.text,
+            container: true,
+            explicitChildNodes: true,
+            child: child,
+          ),
+          child: child,
+        )
       : child;
 }
 
