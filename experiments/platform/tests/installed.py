@@ -153,6 +153,7 @@ def android(package, service):
 
     device_android.FAMILY = APP
     chrome = "com.android.chrome"
+    services = "com.google.android.gms"
 
     class Gates(Android):
         damages = ("entry", "file", "file gone")
@@ -160,6 +161,12 @@ def android(package, service):
         def __init__(self):
             super().__init__("a", package)
             adb("reverse", "tcp:8766", "tcp:8766")
+            # In a new emulator they restart themselves within minutes. Chrome uses their fonts, so Android ends Chrome with
+            # them, and the sign-in page is gone.
+            shell("pm", "disable-user", "--user", "0", services)
+
+        def leave(self):
+            shell("pm", "enable", services)
 
         def install(self):
             super().install()
@@ -617,7 +624,7 @@ def main(platform, package, results, *wanted):
     results = Path(results)
     results.mkdir(parents=True, exist_ok=True)
     service = Service()
-    said = {}
+    said, device = {}, None
     try:
         device = {"linux": linux, "android": android, "macos": macos}[platform](package, service)
 
@@ -655,6 +662,8 @@ def main(platform, package, results, *wanted):
         (results / "gates.json").write_text(json.dumps({"platform": platform, "browser": browser, "scenarios": said}, indent=1) + "\n")
     finally:
         service.end()
+        if leave := getattr(device, "leave", None):
+            leave()
     raise SystemExit(any(one["result"] == "fail" for one in said.values()))
 
 

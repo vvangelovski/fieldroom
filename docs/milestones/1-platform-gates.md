@@ -8,8 +8,8 @@ The two proofs that [record 7](../adr/0007-keep-nsh-and-the-rust-core.md) asks f
 | **A. A secret in the system's store** | Passed | Passed | Untested |
 | **B. Signing in with the system's browser** | Passed | Open | Untested |
 
-**The secret passed on both. Signing in passed on macOS, and stays open on Android:** each scenario passed there, but in 3 of 9 runs at GitHub the sign-in page went away by itself once,
-and we don't know why. An emulator isn't a phone, so nothing here says that one works.
+**The secret passed on both. Signing in passed on macOS, and stays open on Android:** each scenario passed there, but in 3 of the first 9 runs at GitHub the sign-in page went away by itself once.
+[The likely reason](#open-the-page-that-goes-away-on-android) is outside the app, and the changed test still has to show it. An emulator isn't a phone, so nothing here says that one works.
 
 **Around 4 January 2027 the maintainer looks at [record 7](../adr/0007-keep-nsh-and-the-rust-core.md#what-was-accepted) again,** if a proof is still open then. Signing in on Android is.
 
@@ -45,7 +45,7 @@ or address. If the store can't be used, nobody is signed in and nothing is writt
 
 ## Open: the page that goes away on Android
 
-In 3 of 9 runs at GitHub, one sign-in of about ten didn't finish: Chrome was no longer on the screen. In the last of them the app said "Cancelled", which is right when the browser is gone. The
+In 3 of the first 9 runs at GitHub, one sign-in of about ten didn't finish: Chrome was no longer on the screen. In the last of them the app said "Cancelled", which is right when the browser is gone. The
 scenarios after it passed.
 
 | Run | Where | What the test saw |
@@ -60,9 +60,11 @@ scenarios after it passed.
 - **Another failure came with the flag against Vulkan.** In 2 of the 3 runs at GitHub that had it, [`e1f64b4`](https://github.com/vvangelovski/fieldroom/actions/runs/52371995021/job/161990399256) and
   [`c635736`](https://github.com/vvangelovski/fieldroom/actions/runs/52375363064/job/162001949851), `damaged` waited for "Allow Fieldroom" while the page was open, without its buttons in the tree. None of the 9 runs before had that. That
   points to the flag and doesn't prove it. Only the arm64 emulator needs the flag, so only that one gets it now.
-- **Not checked: the test itself.** It erases Chrome's data just before, and Android may still be closing Chrome's screens when the next one opens.
-- **Next:** the test now prints what Android itself says about ended processes and screens when a scenario fails. The next failure should name who closed the page. If it's the test, it has to wait. If it's
-  Chrome or the app, a phone has to show whether people get it too.
+- **The reason, in the one failure that has a log: Google's Play services restarted.** At [`4cf1fd9`](https://github.com/vvangelovski/fieldroom/actions/runs/52378536292/job/162012885908) `accounts` lost the page the same way. Android's log says
+  that Play services ended, and that it then killed Chrome, which "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc". The app was right to say "Cancelled". The three before
+  look the same, but have no log.
+- **So it was neither the app nor how the test uses it.** On a phone it can happen too when Play services update themselves. Then the person presses "Sign in" again.
+- **Now:** the test turns Play services off in the emulator while it runs. **Next:** signing in counts as passed there after a few runs in a row without a lost page. A phone stays untested.
 
 ## What it found
 
