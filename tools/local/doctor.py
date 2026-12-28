@@ -62,7 +62,10 @@ class Doctor:
     # Tools
 
     def python(self):
-        return None if sys.version_info >= (3, 9) else "Python 3.9 or newer is missing"
+        if sys.version_info >= (3, 9):
+            return None
+        found = ".".join(map(str, sys.version_info[:3]))
+        return f"`python3` is {found}, and this needs 3.9 or newer: with pyenv, `pyenv local <version>` chooses one for this folder"
 
     def rust(self):
         said = ask("cargo", "--version")
@@ -138,8 +141,12 @@ class Doctor:
         return f"missing: {', '.join(gone)}: `sudo apt-get install {packages}`" if gone else None
 
     def xcode(self):
-        return None if ask("xcodebuild", "-version") else (
-            "Xcode is missing or not chosen: install it, then `sudo xcode-select -s /Applications/Xcode.app`")
+        if ask("xcodebuild", "-version"):
+            ready = ask("xcodebuild", "-checkFirstLaunchStatus") is not None
+            return None if ready else "Xcode isn't set up yet: `sudo xcodebuild -runFirstLaunch`"
+        if found := sorted(Path("/Applications").glob("Xcode*.app")):
+            return f"Xcode is installed and not chosen: `sudo xcode-select -s '{found[-1]}'`, then `sudo xcodebuild -runFirstLaunch`"
+        return "Xcode is missing: install it from the App Store"
 
     def swift(self):
         return None if ask("swiftc", "--version") else "swiftc is missing: `xcode-select --install`"
@@ -182,7 +189,10 @@ class Doctor:
 
     def java(self):
         said = re.search(r'version "(\d+)', ask("java", "-version") or "")
-        return None if said and int(said.group(1)) >= 17 else "a JDK, 17 or newer, is missing"
+        if said and int(said.group(1)) >= 17:
+            return None
+        found = f"Java is {'version ' + said.group(1) if said else 'missing'}, and Android needs a JDK, 17 or newer"
+        return f"{found}: install one, or set JAVA_HOME to it if it's there. On a Mac `/usr/libexec/java_home -V` lists them"
 
     def emulator_parts(self):
         if gone := self._parts(EMULATOR_PARTS):
@@ -235,7 +245,7 @@ class Doctor:
         print(f"This machine: {targets.HOST} on {targets.ARCH}, {os.cpu_count()} processors, {free:.0f} GB free")
         if targets.HOST == "macos":
             line("macOS", "sw_vers", "-productVersion")
-            line("Xcode", "xcodebuild", "-version")
+            print(f"  Xcode    {(ask('xcodebuild', '-version') or self.need_xcode()).splitlines()[0]}")
             line("Swift", "swiftc", "--version")
         line("Rust", "cargo", "--version")
         line("nsh", "nsh", "--version")
