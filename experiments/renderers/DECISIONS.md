@@ -23,8 +23,9 @@ Short, in order. The report has the results.
 13. **R04-long isn't in the brief.** The lock there outlasts the 5 s that the store waits while it's being opened. R04 itself lets go earlier, so
     that a slow emulator doesn't turn one into the other.
 14. **On macOS a group around Flutter's text field has its name and its text.** The engine leaves out the name always, and the text until the field had
-    the focus. R11 still asks for the field's own. The driver goes into the field to read it, because the text is on the screen.
+    the focus. R11 still asks for the field's own. The driver reads the group too.
 15. **R10 takes the emulator's hardware keyboard away**, and runs last. With it, Android only shows the toolbar of the keyboard on the screen, also if
     `hw.keyboard` is off.
 16. **The keys of Android's keyboard aren't among the accessibility nodes.** The driver finds the rows by what a tap on each types.
-17. **macOS gets one job for everything.** GitHub had too few Macs on the day, and cancels a job that waited 15 minutes for one.
+17. **R09 goes by what the keys do for Flutter on macOS**, because the engine doesn't report the focus of buttons and choices there. The picture shows it.
+18. **macOS gets one job for everything.** GitHub had too few Macs on the day, and cancels a job that waited 15 minutes for one.
