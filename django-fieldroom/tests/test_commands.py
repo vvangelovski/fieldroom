@@ -198,7 +198,7 @@ class FaultTests(CommandTestCase):
 
     def test_a_service_that_fails_halfway(self):
         def service(resource, request, job, cleaned_data):
-            Inspection.objects.create(work_order=job, technician=request.user, **cleaned_data)
+            Inspection.objects.create(work_order=job, technician=request.user, result=cleaned_data["result"])
             WorkOrder.objects.filter(pk=job.pk).update(status="inspected", revision=F("revision") + 1)
             raise RuntimeError("The disk is full")
 
@@ -207,7 +207,7 @@ class FaultTests(CommandTestCase):
 
     def test_a_service_that_forgets_the_revision(self):
         def service(resource, request, job, cleaned_data):
-            Inspection.objects.create(work_order=job, technician=request.user, **cleaned_data)
+            Inspection.objects.create(work_order=job, technician=request.user, result=cleaned_data["result"])
 
         self.fails(service)
         with replaced_service(service), self.assertRaisesMessage(RuntimeError, "'inspect' of MyJobs has to advance"):
@@ -342,7 +342,7 @@ class RevisionTests(CommandTestCase):
 
     def run_with(self, change, **changes):
         def service(resource, request, job, cleaned_data):
-            Inspection.objects.create(work_order=job, technician=request.user, **cleaned_data)
+            Inspection.objects.create(work_order=job, technician=request.user, result=cleaned_data["result"])
             change(job)
 
         with replaced_service(service):

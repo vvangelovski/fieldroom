@@ -1,4 +1,26 @@
 from django.db import models
+from django.utils import timezone
+
+
+class Attachment(models.Model):
+    """An uploaded photo that waits for its command. In the database, so that it goes together with the change, and
+    isn't in a folder that a web server may publish. The project stores it for good."""
+
+    workspace = models.CharField(max_length=100)
+    actor = models.CharField("account", max_length=100)
+    #: The SHA-256 of the content, by which an answer names it.
+    digest = models.CharField(max_length=64)
+    content = models.BinaryField()
+    #: When it was last uploaded.
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "actor", "digest"], name="fieldroom_one_attachment")
+        ]
+
+    def __str__(self):
+        return self.digest
 
 
 class Receipt(models.Model):
