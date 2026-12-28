@@ -1,11 +1,23 @@
-# The three clients of experiments/renderers, on macOS and Android. Not part of CI: nothing of
-# Fieldroom waits for it. Start it by hand, or push to the experiment's own branch.
-name: Renderer experiment
+# The scenarios of experiments/renderers on the NSH client, A, on macOS and Android: more than ci.yml asks
+# of the example. It runs when something changed that A is made of. The Flutter clients of the closed study
+# aren't built here. Their workflows are in experiments/renderers/archive.
+name: NSH scenarios
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-3cuotu]
-    paths: ["experiments/renderers/**", "!**/*.md", "!experiments/renderers/tests/build_times.py", ".github/workflows/renderers.yml", ".github/workflows/renderers-android.yml"]
+  pull_request:
+    paths:
+      - "crates/**"
+      - "Cargo.*"
+      - "scripts/install-nsh.sh"
+      - "examples/inspections/src/**"
+      - "experiments/renderers/build.sh"
+      - "experiments/renderers/fixtures/**"
+      - "experiments/renderers/nsh/**"
+      - "experiments/renderers/rust/**"
+      - "experiments/renderers/server/**"
+      - "experiments/renderers/tests/**"
+      - "!**/*.md"
+      - ".github/workflows/renderers*.yml"
 permissions:
   contents: read
   actions: read # To hand the packages from one job to the next.
@@ -26,28 +38,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: |
-          (cd bridge/rust && rustup toolchain install)
-          ./install-flutter.sh "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - run: cd dart_core && dart pub get --enforce-lockfile && dart analyze --fatal-infos && dart test
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - run: cd rust && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked && cargo build --locked
-      - run: cd bridge && dart pub get --enforce-lockfile && dart analyze --fatal-infos && dart test
-      - run: cd flutter/ui && flutter pub get && flutter analyze && flutter test
-      - run: |
-          (cd dart_core && dart build cli -t bin/commands.dart -o "$RUNNER_TEMP/commands")
-          python3 tests/offline.py "$RUNNER_TEMP/offline-rust.json" rust/target/debug/commands
-          python3 tests/offline.py "$RUNNER_TEMP/offline-dart.json" "$RUNNER_TEMP/commands/bundle/bin/commands"
-          cmp "$RUNNER_TEMP/offline-rust.json" "$RUNNER_TEMP/offline-dart.json"
-          cat "$RUNNER_TEMP/offline-rust.json"
+      - run: python3 tests/offline.py "$RUNNER_TEMP/offline-rust.json" rust/target/debug/commands
 
   android:
     uses: ./.github/workflows/renderers-android.yml
 
-  # On one machine and in turn. GitHub gives up on a job that no Mac takes in 15 minutes, and one gets a Mac sooner than seven.
   macos:
     runs-on: macos-15
-    timeout-minutes: 150
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,13 +59,6 @@ jobs:
         with:
           path: out/a.tar
           key: renderer-macos-nsh-${{ hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**') }}
-      - id: flutter
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            out/b.tar
-            out/c.tar
-          key: renderer-macos-flutter-${{ hashFiles('crates/**', 'experiments/renderers/*.sh', 'experiments/renderers/rust/**', 'experiments/renderers/bridge/**', 'experiments/renderers/flutter/**', 'experiments/renderers/dart_core/**') }}
       - name: Build A
         if: steps.nsh.outputs.cache-hit != 'true'
         run: |
@@ -78,34 +71,16 @@ jobs:
         with:
           path: out/a.tar
           key: ${{ steps.nsh.outputs.cache-primary-key }}
-      - name: Build B and C
-        if: steps.flutter.outputs.cache-hit != 'true'
-        run: |
-          ./install-flutter.sh "$RUNNER_TEMP"
-          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
-          (cd bridge/rust && rustup toolchain install)
-          tests/pack.sh b "$GITHUB_WORKSPACE/out"
-          tests/pack.sh c "$GITHUB_WORKSPACE/out"
-      - if: steps.flutter.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            out/b.tar
-            out/c.tar
-          key: ${{ steps.flutter.outputs.cache-primary-key }}
       - run: python3 tests/contents.py "$GITHUB_WORKSPACE"/out/*
-      - name: Use the installed apps
+      - name: Use the installed app
         run: |
           for package in "$GITHUB_WORKSPACE"/out/*.tar; do sudo tar -xf "$package" -C /Applications; done
           sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
           failed=0
           try() { python3 tests/installed.py macos "$@" || failed=1; }
-          for what in scenarios measure; do
-            only=$([ $what = measure ] && echo measure || echo R01 R02 R03 R04 R04-long R05 R06 R07 R08 R09 R10 R11 R12 R13 offline)
-            try a "/Applications/Renderer A.app" results/$what $only
-            try b /Applications/renderer_b.app results/$what $only
-            try c /Applications/renderer_c.app results/$what $only
-          done
+          try a "/Applications/Renderer A.app" results/scenarios \
+            R01 R02 R03 R04 R04-long R05 R06 R07 R08 R09 R10 R11 R12 R13 offline
+          try a "/Applications/Renderer A.app" results/measure measure
           exit $failed
       - if: always()
         run: python3 tests/show.py results

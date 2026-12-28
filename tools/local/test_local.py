@@ -101,22 +101,58 @@ class Steps(Case):
 class TheCommand(unittest.TestCase):
     """The real command and the real Makefile, with a machine that has no tools."""
 
-    def test_make_passes_a_missing_tool_on(self):
+    def make(self, *arguments):
+        """What `make` says there, and which of the archived clients' tools it started. Those only leave a note."""
         with tempfile.TemporaryDirectory() as folder:
             for name in ("python3", "git", "uname"):
                 found = sys.executable if name == "python3" else subprocess.check_output(["which", name], text=True).strip()
                 os.symlink(found, f"{folder}/{name}")
+            for name in ("flutter", "dart"):
+                Path(folder, name).write_text(f"#!/bin/sh\necho {name} >> '{folder}/started'\nexit 1\n")
+                Path(folder, name).chmod(0o755)
             environment = {"PATH": folder, "HOME": folder}
             make = subprocess.check_output(["which", "make"], text=True).strip()
-            done = subprocess.run([make, "build-all", "CANDIDATE=c", "PLATFORM=android", "SHELL=/bin/sh"], cwd=ROOT, env=environment,
-                                  capture_output=True, text=True, check=False)
+            done = subprocess.run([make, *arguments, "SHELL=/bin/sh"], cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
+            started = Path(folder, "started")
+            return done, started.read_text().split() if started.exists() else []
+
+    def test_make_passes_a_missing_tool_on(self):
+        done, _started = self.make("build-all", "CANDIDATE=a", "PLATFORM=android")
         self.assertNotEqual(done.returncode, 0, done.stdout)
         self.assertIn("INCOMPLETE (1 blocked)", done.stdout)
         self.assertIn("Android SDK is missing", done.stdout)
 
+    def test_the_daily_commands_never_start_flutter_or_dart(self):
+        for command in ("doctor", "build-all", "test-installed"):
+            done, started = self.make(command, "PLATFORM=android")
+            self.assertEqual(started, [], command)
+            self.assertNotIn("lutter", done.stdout + done.stderr, command)
+            self.assertIn("a for android" if command == "doctor" else "build a for android", done.stdout)
+
+    def test_flutter_is_asked_when_an_archived_client_is_wanted(self):
+        done, started = self.make("doctor", "PLATFORM=android", "CANDIDATE=c", "ARCHIVED=1")
+        self.assertIn("flutter", started)
+        self.assertIn("c for android", done.stdout)
+
+    def test_an_archived_client_is_refused_and_nothing_else_runs_instead(self):
+        for arguments in (["test-installed", "CANDIDATE=b"], ["check", "CANDIDATE=a c"], ["tools", "CANDIDATE=c"], ["compare"],
+                          ["compare", "CANDIDATE=a"], ["compare", "ARCHIVED=1", "CANDIDATE=a"], ["benchmark", "ARCHIVED=1", "CANDIDATE=b"]):
+            done, started = self.make(*arguments)
+            self.assertNotEqual(done.returncode, 0, arguments)
+            self.assertEqual((done.stdout, started), ("", []), arguments)
+            self.assertIn("benchmark", done.stderr, arguments)
+
+    def test_what_each_command_takes_by_itself(self):
+        import runpy
+        parse = runpy.run_path(str(HERE / "__main__.py"))["parse"]
+        for command in ("doctor", "tools", "check", "build-all", "test-installed", "verify"):
+            self.assertEqual(parse([command]).candidates, ["example", "a"], command)
+        self.assertEqual(parse(["benchmark"]).candidates, ["a"])
+        self.assertEqual(parse(["compare", "--archived"]).candidates, ["a", "b", "c"])
+
     def test_a_platform_of_another_system_is_unsupported(self):
         other = "macos" if targets.HOST == "linux" else "linux"
-        done = subprocess.run([sys.executable, HERE, "build-all", "--platform", other, "--candidate", "c"], capture_output=True, text=True, check=False)
+        done = subprocess.run([sys.executable, HERE, "build-all", "--platform", other, "--candidate", "a"], capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 2, done.stdout)
         self.assertIn("UNSUPPORTED", done.stdout)
 
@@ -207,12 +243,15 @@ class Checks(Case):
     def test_what_a_change_reaches(self):
         for files, wanted in {
             ("README.md", "docs/adr/README.md"): [],
-            ("crates/fieldroom-core/src/drafts.rs",): ["example", "a", "b"],
-            ("experiments/renderers/dart_core/lib/src/drafts.dart",): ["c"],
-            ("experiments/renderers/flutter/ui/lib/src/app.dart",): ["b", "c"],
+            ("crates/fieldroom-core/src/drafts.rs",): ["example", "a"],
+            ("experiments/renderers/dart_core/lib/src/drafts.dart", "experiments/renderers/flutter/ui/lib/src/app.dart"): [],
+            ("experiments/renderers/archive/README.md", "experiments/renderers/install-flutter.sh"): [],
+            ("experiments/renderers/tests/scenarios.py",): ["a"],
+            ("examples/inspections/src/ui/index.tsx",): ["example", "a"],
+            ("examples/inspections/App.tsx",): ["example"],
             ("experiments/renderers/nsh/App.tsx", "README.md"): ["a"],
             ("django-fieldroom/src/fieldroom/sites.py", "examples/inspections-server/manage.py"): [],
-            ("something/new.py",): ["example", "a", "b", "c"],
+            ("something/new.py",): ["example", "a"],
         }.items():
             self.assertEqual(checks.reached(files), wanted, files)
 
@@ -233,6 +272,20 @@ class Checks(Case):
         self.write(".github/workflows/ci.yml", "name: CI\njobs:\n  core:\n    runs-on: x\n  linux:\n    runs-on: x\n")
         self.write("guide.md", "| `ci.yml` | `core` | make check |\n")
         self.assertEqual(checks.unmapped_jobs(self.root, self.root / "guide.md"), ["ci.yml: linux"])
+
+
+    def test_the_archive_is_whole_and_a_change_of_it_is_told(self):
+        self.assertEqual(checks.changed_archive(), "")
+        note = {"revision": "abc", "frozen": ["old"], "fingerprint": ""}
+        self.write("old/app.dart", "as measured")
+        note["fingerprint"] = targets.fingerprint(["old"], self.root)
+        self.write(f"{targets.ARCHIVE}/archive.json", json.dumps(note))
+        self.assertEqual(checks.changed_archive(self.root), "")
+        self.write("old/app.dart", "edited")
+        self.assertIn("changed since abc", checks.changed_archive(self.root))
+        (self.root / "old/app.dart").unlink()
+        (self.root / "old").rmdir()
+        self.assertIn("gone: old", checks.changed_archive(self.root))
 
 
 class Comparison(Case):

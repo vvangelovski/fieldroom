@@ -17,7 +17,10 @@ EXPERIMENT = ROOT / "experiments/renderers"
 HOST = {"Linux": "linux", "Darwin": "macos"}.get(platform.system(), platform.system().lower())
 ARCH = {"aarch64": "arm64", "amd64": "x86_64"}.get(platform.machine().lower(), platform.machine().lower())
 PLATFORMS = ("linux", "macos", "android")
-COMPARED = ("a", "b", "c")
+MAINTAINED = ("example", "a")
+ARCHIVED = ("b", "c")  # Built only with --archived. See experiments/renderers/archive/README.md.
+COMPARED = ("a", *ARCHIVED)
+ARCHIVE = "experiments/renderers/archive"
 
 _FLUTTER = ["crates", "experiments/renderers/rust", "experiments/renderers/dart_core", "experiments/renderers/bridge",
             "experiments/renderers/flutter/api", "experiments/renderers/flutter/ui", "experiments/renderers/build.sh",
@@ -25,7 +28,7 @@ _FLUTTER = ["crates", "experiments/renderers/rust", "experiments/renderers/dart_
 # The files that each app is made from. As in the keys of the caches in renderers.yml, but for each app.
 INPUTS = {
     "example": ["Cargo.toml", "Cargo.lock", "crates", "examples/inspections", "scripts/install-nsh.sh"],
-    "a": ["Cargo.toml", "Cargo.lock", "crates", "scripts/install-nsh.sh", "experiments/renderers/build.sh",
+    "a": ["Cargo.toml", "Cargo.lock", "crates", "scripts/install-nsh.sh", "examples/inspections/src", "experiments/renderers/build.sh",
           "experiments/renderers/nsh", "experiments/renderers/rust"],
     "b": [*_FLUTTER, "experiments/renderers/flutter/app_b"],
     "c": [*_FLUTTER[2:3], *_FLUTTER[4:], "experiments/renderers/flutter/app_c"],
@@ -34,12 +37,12 @@ NAMES = {"example": "the inspections example", "a": "A, NSH and Rust", "b": "B, 
 
 JOBS = {  # Who checks an app on a platform that this machine doesn't have.
     ("example", "linux"): "CI job `linux`", ("example", "macos"): "CI job `macos`", ("example", "android"): "CI job `android`",
-    "linux": "No CI job packages it", "macos": "Job `macos` of renderers.yml, by hand", "android": "renderers-android.yml, by hand",
+    ("a", "linux"): "No CI job packages it", ("a", "macos"): "Job `macos` of renderers.yml", ("a", "android"): "renderers-android.yml",
 }
 
 
 def job(candidate, target):
-    return JOBS.get((candidate, target)) or JOBS[target]
+    return JOBS.get((candidate, target), "It's archived, and no CI job builds it")
 
 
 def pin(script):

@@ -19,8 +19,8 @@ IMAGE = f"system-images;{IMAGE_API};google_apis;{ABI}"
 SDK_PARTS = {"platforms/android-36": "platforms;android-36", "build-tools/35.0.1": "build-tools;35.0.1"}
 EMULATOR_PARTS = {"platform-tools/adb": "platform-tools", "emulator/emulator": "emulator",
                   f"system-images/{IMAGE_API}/google_apis/{ABI}": IMAGE}
-NDK = "28.2.13676358"  # What the pinned Flutter builds with. NSH takes the one there is.
-SPACE = 20  # GB. The first builds of all four apps took about that.
+NDK = "28.2.13676358"  # NSH takes the one there is. This is the one the study was built with.
+SPACE = 20  # GB. The first builds of all four apps of the study took about that, and nobody measured two.
 
 
 def ask(*command, env=None, cwd=None, timeout=120):
@@ -254,7 +254,8 @@ class Doctor:
         line("Rust", "cargo", "--version")
         line("nsh", "nsh", "--version")
         line("uv", "uv", "--version")
-        line("Flutter", "flutter", "--version")
+        if set(candidates) & set(targets.ARCHIVED):  # Asking Flutter can make it download things.
+            line("Flutter", "flutter", "--version")
         line("Java", "java", "-version")
         line("adb", "adb", "--version")
         if free < SPACE:
