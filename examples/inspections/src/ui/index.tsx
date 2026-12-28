@@ -75,6 +75,8 @@ export function Field(props: {
         maxLength={props.maxLength}
         multiline
         disabled={props.disabled}
+        // On Android, NSH 0.11.1 still takes text into a disabled field, and keeps showing it when the value changes.
+        readonly={props.disabled}
         onChange={({ value }) => props.onChange(value)}
         class="min-h-24 rounded-(--radius) border-2 border-input bg-background p-3 text-base text-foreground disabled:opacity-50 focus:border-ring"
       />
