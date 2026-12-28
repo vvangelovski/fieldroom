@@ -28,7 +28,7 @@ python3 tests/installed.py android <the .apk> results
 ```
 
 - **On your own Mac** it uses your default browser and your login keychain, and removes its entries at the end. It doesn't lock
-  the keychain, so the scenario `locked` says `untested`. The terminal needs Accessibility. Don't touch the Mac meanwhile.
+  the keychain or write a broken entry to it, so `locked` and `damaged` say `untested`. The terminal needs Accessibility. Don't touch the Mac meanwhile.
 - **Android** has to be an emulator without Google Play. Chrome's data on it is erased.
 - **Linux** works for developing, with a script instead of a browser. It's evidence for neither proof.
 

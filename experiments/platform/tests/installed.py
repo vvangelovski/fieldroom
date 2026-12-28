@@ -176,14 +176,25 @@ def android(package, service):
             nodes = [self._read(node) for node in self._all(lambda package: package == chrome)]
             return next((node for node in nodes if name in node.name), None)
 
-        def _press_in_browser(self, name):
-            def seen():
-                return f"{name!r} in Chrome. There: {[self._read(n).name for n in self._all(lambda package: package == chrome)]}"
+        def _what_is_open(self, name):
+            shown = {}
+            for node in self._all(lambda package: True):
+                shown.setdefault(node["package"], []).append(node["text"] or node["description"])
+            shown = {package: [text for text in texts if text] for package, texts in shown.items()}
+            return f"{name!r} in Chrome. Shown: {shown}. The app's process: {self.pid()}. The service was asked: {service.get('seen')[-300:]}"
 
-            self.press(wait(seen, lambda: self._in_browser(name), 90, 0.3))
+        def _press_in_browser(self, name):
+            """Not while the tab is still sliding in, or the finger lands where the button no longer is."""
+            def rests():
+                before = self._in_browser(name)
+                time.sleep(0.3)
+                after = self._in_browser(name)
+                return before and after and before.bounds == after.bounds and after
+
+            self.press(wait(lambda: self._what_is_open(name), rests, 90, 0.1))
 
         def browser_opens(self):
-            wait("the page in Chrome", lambda: self._in_browser("I am Ana Test"), 90, 0.3)
+            wait(lambda: self._what_is_open("the page"), lambda: self._in_browser("I am Ana Test"), 90, 0.3)
             self.browser = shell("dumpsys package com.android.chrome | grep -m1 versionName").strip()
 
         def browser_answers(self, person, answer="allow"):
@@ -346,11 +357,18 @@ def macos(package, service):
             run("security", "unlock-keychain", "-p", "test", self._disposable())
 
         def damage(self, how):
-            """Not the keychain, but an entry that has no sense."""
+            """Not the keychain, but an entry that has no sense. macOS gives it to the app without a question only if it's
+            in the entry's list of apps and of signatures, and only the keychain's password can write the second."""
+            keychain = self._disposable()
             for name in self.entries():
                 run("security", "delete-generic-password", "-s", APP, "-a", name)
             app = next((self.package / "Contents/MacOS").iterdir())
-            run("security", "add-generic-password", "-s", APP, "-a", "accounts", "-w", "{", "-T", app)
+            run("security", "add-generic-password", "-s", APP, "-a", "accounts", "-w", "{", "-T", app, keychain)
+            signed = subprocess.run(["codesign", "-dvvv", app], capture_output=True, text=True, check=False).stderr  # noqa: S603, S607
+            hashed = re.search(r"^CDHash=(\w+)", signed, re.MULTILINE)
+            signature = f"cdhash:{hashed[1]}" if hashed else "unsigned:"
+            run("security", "set-generic-password-partition-list", "-S", f"apple-tool:,{signature}", "-s", APP, "-a", "accounts",
+                "-k", "test", keychain)
 
         def places(self):
             log = run("log", "show", "--start", self.started, "--predicate", f'process == "{self.process_name()}"', check=False)
