@@ -1,4 +1,4 @@
-# The core's tests, then the example app on each platform: its screen tests, and the packaged app
+# The tests of the core and of the Django package, then the example app on each platform: its screen tests, and the packaged app
 # used with the keyboard, killed and started again. What a job doesn't check isn't supported.
 name: CI
 on:
@@ -31,6 +31,20 @@ jobs:
       - run: cargo +1.97 check -p fieldroom-core --locked
       # The local workflow's own tests: docs/local-verification.md.
       - run: python3 -m unittest discover -s tools/local
+
+  django:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx install uv==0.14.0
+      - run: uvx ruff@0.17.8 check --config django-fieldroom/pyproject.toml django-fieldroom examples/inspections-server
+      - run: uvx ruff@0.17.8 format --check --config django-fieldroom/pyproject.toml django-fieldroom examples/inspections-server
+      # The oldest and the newest that pyproject.toml promises.
+      - run: scripts/test-django.sh 3.10 5.2
+      - run: scripts/test-django.sh 3.14 6.1
 
   linux:
     runs-on: ubuntu-24.04

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "django-fieldroom"
+version = "0.0.0"
+description = "Native desktop and mobile apps for Django, for people who work where there's no connection"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["django>=5.2"]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.0",
+    "Framework :: Django :: 6.1",
+    # Keeps it off PyPI until there's something to release.
+    "Private :: Do Not Upload",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fieldroom"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

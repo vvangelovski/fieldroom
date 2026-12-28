@@ -18,6 +18,7 @@ make verify     # before a push: what your change reaches, and nothing else
 | You changed | It runs |
 |---|---|
 | Documents, or `tools/local` | Links, the table of CI jobs below, and the tools' own tests |
+| The Django package, or its example project | Its lints and tests, on the oldest and the newest Django. It needs [uv](https://docs.astral.sh/uv/) |
 | One client | Its lints and tests, its build, and the installed app |
 | `crates/`, or something else that's shared | The same for every app that uses it |
 | A file that `REACH` in `tools/local/checks.py` doesn't know | Everything |
@@ -95,6 +96,7 @@ A job without a row here fails `make check`.
 | Workflow | Job | Here | Only in CI |
 |---|---|---|---|
 | `ci.yml` | `core` | `make check CANDIDATE=example` | |
+| `ci.yml` | `django` | `make verify` after a change to it, or `make check` | |
 | `ci.yml` | `linux` | On Linux, `make check` and `make test-installed` with `CANDIDATE=example` | From a Mac, all of it: it needs GTK and a virtual display |
 | `ci.yml` | `macos` | On a Mac, `make test-installed CANDIDATE=example` | From Linux, all of it. Always: macOS 15 and a fresh account |
 | `ci.yml` | `android` | `make test-installed CANDIDATE=example PLATFORM=android` | The package for the other processor: x86-64 from a Mac, `arm64` from Linux |

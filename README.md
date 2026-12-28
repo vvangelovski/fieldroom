@@ -6,14 +6,15 @@ A technician opens today's work orders in a basement, records an inspection, clo
 The dispatcher sees the result in Django. If the job was given to somebody else meanwhile, the server keeps that, and the
 technician is told.
 
-**That's the goal, not what's here.** Fieldroom is at milestone 0, a test of whether the architecture can work. There is no Django
-package yet, nothing talks to a server, and nothing is published. Don't use it with real data.
+**That's the goal, not what's here.** Fieldroom is at milestone 0, a test of whether the architecture can work. The Django package
+only checks declarations so far, nothing talks to a server, and nothing is published. Don't use it with real data.
 
 ## What's here
 
 - `fieldroom-core`, in Rust, keeps drafts in SQLite and tells screens when they change.
 - `fieldroom-nsh` offers that to screens written in TSX for [Native Shell](https://github.com/longbridge/nsh).
 - An [example app](examples/inspections) with one form. Its draft is still there after the app is killed.
+- [`django-fieldroom`](django-fieldroom), where a Django project declares what an app may show, and an [example project](examples/inspections-server).
 - [What was tested, and on what](docs/milestones/0-nsh-feasibility.md).
 
 ## Read more

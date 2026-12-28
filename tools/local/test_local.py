@@ -211,9 +211,20 @@ class Checks(Case):
             ("experiments/renderers/dart_core/lib/src/drafts.dart",): ["c"],
             ("experiments/renderers/flutter/ui/lib/src/app.dart",): ["b", "c"],
             ("experiments/renderers/nsh/App.tsx", "README.md"): ["a"],
+            ("django-fieldroom/src/fieldroom/sites.py", "examples/inspections-server/manage.py"): [],
             ("something/new.py",): ["example", "a", "b", "c"],
         }.items():
             self.assertEqual(checks.reached(files), wanted, files)
+
+    def test_what_reaches_the_django_package(self):
+        for file, wanted in {
+            "django-fieldroom/src/fieldroom/sites.py": True,
+            "examples/inspections-server/jobs/models.py": True,
+            "scripts/test-django.sh": True,
+            "django-fieldroom/README.md": False,
+            "examples/inspections/App.tsx": False,
+        }.items():
+            self.assertEqual(checks.reaches_django([file]), wanted, file)
 
     def test_links_and_jobs(self):
         self.write("a.md", "[fine](file.txt#part) [gone](gone.md) [web](https://example.com)\n```\n[code](x)\n```\n")

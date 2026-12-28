@@ -78,6 +78,9 @@ class Doctor:
             return f"Rust {wanted} or newer is missing, this is {'.'.join(found)}: `rustup update stable`"
         return None
 
+    def uv(self):
+        return None if ask("uv", "--version") else "uv is missing, for the Django package: https://docs.astral.sh/uv/"
+
     def lints(self):
         fine = ask("cargo", "clippy", "--version") and ask("cargo", "fmt", "--version")
         return None if fine else "rustfmt or Clippy is missing: `rustup component add rustfmt clippy`"
@@ -250,6 +253,7 @@ class Doctor:
             line("Swift", "swiftc", "--version")
         line("Rust", "cargo", "--version")
         line("nsh", "nsh", "--version")
+        line("uv", "uv", "--version")
         line("Flutter", "flutter", "--version")
         line("Java", "java", "-version")
         line("adb", "adb", "--version")
