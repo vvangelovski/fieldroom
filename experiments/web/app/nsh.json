@@ -1,0 +1,20 @@
+{
+  "name": "Fieldroom Web Check",
+  "id": "org.fieldroom.webcheck",
+  "version": "0.0.1",
+  "build": 1,
+  "capabilities": {
+    "host": [
+      "store.*"
+    ],
+    "picker": true
+  },
+  "web": {
+    "host": "./host.js"
+  },
+  "resolve": {
+    "alias": {
+      "fieldroom-nsh": "./src/store.ts"
+    }
+  }
+}
