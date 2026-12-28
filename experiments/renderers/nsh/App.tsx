@@ -48,7 +48,8 @@ function App() {
 
   return (
     <View class="flex-1 bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <Scroll class="flex-1">
+      {/* By default the first tap after typing only puts the keyboard away. */}
+      <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
         <View class="gap-3 p-4">
         <Heading>{job().asset}</Heading>
         <If when={form()}>
