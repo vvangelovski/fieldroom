@@ -1,0 +1,20 @@
+[package]
+name = "fieldroom-core"
+description = "Fieldroom's device-side core. It knows nothing about NSH or any other user interface."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# "bundled" compiles SQLite into the app, so every platform runs the same version.
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
