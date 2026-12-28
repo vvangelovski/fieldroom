@@ -11,6 +11,7 @@
 | `App.tsx` | One screen, with the example's controls |
 | `identity` | A real OAuth server, django-oauth-toolkit, for two made-up people. It runs on this machine only, and forgets everything |
 | `tests/installed.py` | Uses the installed app with the system's browser, and kills it |
+| `tests/by_hand.py` | Leads a person through the same on their own Mac |
 
 ## Run it
 
@@ -32,4 +33,4 @@ python3 tests/installed.py android <the .apk> results
 - **Android** has to be an emulator without Google Play. Chrome's data on it is erased.
 - **Linux** works for developing, with a script instead of a browser. It's evidence for neither proof.
 
-By hand, start `.venv/bin/python identity/service.py 8766` and the app. On an emulator or a phone, also `adb reverse tcp:8766 tcp:8766`.
+`.venv/bin/python tests/by_hand.py <the .app>` leads a person through it on their own Mac, in any browser, and removes what it stored. Otherwise, by hand, start `.venv/bin/python identity/service.py 8766` and the app. On an emulator or a phone, also `adb reverse tcp:8766 tcp:8766`.

@@ -165,9 +165,10 @@ def android(package, service):
             super().install()
             shell("pm", "clear", chrome)
             # Its first start asks for an account and more. This is how its own tests avoid that.
-            shell("echo '_ --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line")
+            # With Vulkan, Chrome 113 crashes 2 to 6 times per scenario in the emulator for Apple's processors, see crashes().
+            shell("echo '_ --disable-fre --no-first-run --no-default-browser-check --disable-features=Vulkan' > /data/local/tmp/chrome-command-line")
             shell("am", "set-debug-app", "--persistent", chrome)
-            adb("logcat", "-c", check=False)
+            adb("logcat", "-b", "all", "-c", check=False)
 
         def front(self):
             pass
@@ -207,6 +208,20 @@ def android(package, service):
 
         def send(self, address):
             shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d {shlex.quote(address)}")
+
+        def crashes(self):
+            """
+            How often Chrome's process for graphics crashed since install(). After 6 of them Chrome ends itself, and the
+            sign-in page with it: RecordProcessCrash() in content/browser/gpu/gpu_process_host.cc of Chromium 113.
+            """
+            events = shell("logcat", "-b", "events", "-d", check=False).splitlines()
+            return sum("am_crash" in line and "com.android.chrome:privileged_process" in line for line in events)
+
+        def told(self):
+            """What Android itself says about who ended which process, task or screen."""
+            lines = shell("logcat", "-b", "events,system,crash", "-d", "-v", "threadtime", check=False).splitlines()
+            about = re.compile(r"am_(kill|proc_start|proc_died|crash|anr|clear)|wm_(finish|destroy|create|task|restart|pause|set_resumed)|FATAL|Force stopping|Killing|Clear data")
+            return "\n".join(line for line in lines if about.search(line))
 
         def _files(self):
             return shell("find", f"/data/data/{APP}/shared_prefs", "-type", "f", check=False).splitlines()
@@ -294,8 +309,10 @@ def macos(package, service):
             return None
 
         def _what_is_open(self):
+            """What else is open in somebody's own browser is none of our business, and stays out of the output."""
             open_ = {browser: [f"{node['raw']} {node['title'] or node['description'] or node['value']}"[:80]
-                               for node in self.ask("tree", pid=pid)["nodes"]][-40:] for browser, pid in self._browser()}
+                               for node in self.ask("tree", pid=pid)["nodes"]][-40:] if os.environ.get("DISPOSABLE_KEYCHAIN") else "not said"
+                     for browser, pid in self._browser()}
             front = run("lsappinfo", "info", "-only", "name", run("lsappinfo", "front", check=False).strip(), check=False).strip()
             return (f"the page in the browser. In front: {front}. The service was asked: {service.get('seen')[-300:]}. "
                     f"The app: {[node.name for node in self.nodes() if node.name]}. Browsers: {open_}")
@@ -610,9 +627,10 @@ def main(platform, package, results, *wanted):
 
         device.unlock_if_ours = unlock_if_ours
         person = Person(device, service)
-        for name in wanted or SCENARIOS:
+        for count, scenario in enumerate(wanted or SCENARIOS):
+            name = f"{scenario} {count + 1}" if wanted.count(scenario) > 1 else scenario  # A repeat hides no failure.
             try:
-                said[name] = {"result": "pass", "seen": SCENARIOS[name](person)}
+                said[name] = {"result": "pass", "seen": SCENARIOS[scenario](person)}
             except Untested as why:
                 said[name] = {"result": "untested", "why": str(why)}
             except Exception as error:  # noqa: BLE001
@@ -622,7 +640,13 @@ def main(platform, package, results, *wanted):
                     device.picture(results / f"{name}-failed.png")
                 except Exception as also:  # noqa: BLE001
                     print(f"no picture: {also}")
-            print(f"{said[name]['result']:9} {name}: {said[name].get('why') or SCENARIOS[name].__doc__}", flush=True)
+                if told := getattr(device, "told", None):
+                    (results / f"{name}-failed.log").write_text(told() + "\n")
+                    print("\n".join(told().splitlines()[-80:]), flush=True)
+            print(f"{said[name]['result']:9} {name}: {said[name].get('why') or SCENARIOS[scenario].__doc__}", flush=True)
+            if crashes := getattr(device, "crashes", None):
+                said[name]["browser_crashes"] = crashes()
+                print(f"{'':9} Chrome's process for graphics crashed {said[name]['browser_crashes']} times", flush=True)
         device.unlock_if_ours()
         device.install()  # Leaves nothing of ours behind.
         browser = getattr(device, "browser", None)
