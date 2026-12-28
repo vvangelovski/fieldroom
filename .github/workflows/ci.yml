@@ -131,7 +131,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: android-${{ hashFiles('Cargo.lock', 'examples/**/nsh.lock', 'scripts/install-nsh.sh') }}
+          key: android-tests-${{ hashFiles('Cargo.lock', 'examples/**/nsh.lock', 'scripts/install-nsh.sh') }}
       - name: Install nsh and what the emulator needs
         run: |
           scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
@@ -148,14 +148,6 @@ jobs:
       # The first is the phone's processor, which the emulator can't run. It only shows that it builds.
       - run: nsh package examples/inspections --target android --abi arm64-v8a
       - run: nsh package examples/inspections --target android --abi x86_64
-      # Saved before the tests, so a failing one doesn't cost the next run its build.
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Start the emulator
         run: |
           df -h / | tail -1
@@ -178,3 +170,11 @@ jobs:
         with:
           name: android
           path: pictures
+      # After the tests here, because they build an app of their own on the emulator.
+      - if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
