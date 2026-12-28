@@ -16,6 +16,7 @@ REACH = [
     (r"crates/|Cargo\.(toml|lock)$", {"example", "a", "b"}),
     (r"scripts/install-nsh\.sh$", {"example", "a"}),
     (r"examples/inspections/", {"example"}),
+    (r"django-fieldroom/|examples/inspections-server/|scripts/test-django\.sh$", set()),  # No app. See DJANGO.
     (r"experiments/renderers/(nsh/)", {"a"}),
     (r"experiments/renderers/rust/", {"a", "b"}),
     (r"experiments/renderers/(bridge/|flutter/app_b/)", {"b"}),
@@ -23,6 +24,10 @@ REACH = [
     (r"experiments/renderers/(flutter/|install-flutter\.sh$)", {"b", "c"}),
     (r"experiments/renderers/", {"a", "b", "c"}),
 ]
+# What the Django package's tests read. They need none of the apps.
+DJANGO = r"(django-fieldroom/|examples/inspections-server/|scripts/test-django\.sh$)(?!.*\.md$)"
+# The oldest and the newest, as in ci.yml: Python, Django.
+DJANGO_VERSIONS = [("3.10", "5.2"), ("3.14", "6.1")]
 
 
 def reached(files):
@@ -71,6 +76,24 @@ def documents(run):
     run.record("links in documents", FAIL if links else PASS, "; ".join(links))
     run.record("each CI job is in the guide", FAIL if jobs else PASS, "; ".join(jobs))
     run.step("tests of these tools", ["python3", "-m", "unittest", "discover", "-s", "tools/local"], timeout=300)
+
+
+def reaches_django(files):
+    return any(re.match(DJANGO, file) for file in files)
+
+
+def django(run, doctor):
+    """The Django package. Mirrors the CI job `django`."""
+    if gone := doctor.need_uv():
+        run.record("the Django package", BLOCKED, gone)
+        return
+    ci = (ROOT / ".github/workflows/ci.yml").read_text()
+    ruff = ["uvx", re.search(r"ruff@[\d.]+", ci).group(0)]
+    where = ["--config", "django-fieldroom/pyproject.toml", "django-fieldroom", "examples/inspections-server"]
+    run.step("ruff, Django", [*ruff, "check", *where])
+    run.step("ruff format, Django", [*ruff, "format", "--check", *where])
+    for python, version in DJANGO_VERSIONS:
+        run.step(f"tests, Django {version}", ["scripts/test-django.sh", python, version])
 
 
 def nsh_check(run, folder, env):

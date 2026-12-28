@@ -57,6 +57,8 @@ def verify(run, doctor, options):
         files = checks.changed(options.base)
         reached = checks.reached(files)
         print(f"{len(files)} files differ from {options.base}. They reach: {', '.join(reached) or 'no app'}")
+        if checks.reaches_django(files):
+            checks.django(run, doctor)
     if not reached:
         return checks.documents(run)
     checks.check(run, doctor, reached)
@@ -89,6 +91,8 @@ def main(arguments):
                 else:
                     run.record("Flutter", PASS, "it's there already")
         elif options.command == "check":
+            if not options.candidate:
+                checks.django(run, doctor)
             checks.check(run, doctor, options.candidates)
         elif options.command == "verify":
             verify(run, doctor, options)
