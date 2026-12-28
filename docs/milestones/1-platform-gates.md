@@ -11,6 +11,8 @@ The two proofs that [record 7](../adr/0007-keep-nsh-and-the-rust-core.md) asks f
 **The secret passed on both. Signing in passed on macOS, and stays open on Android:** each scenario passed there, but in 3 of 9 runs at GitHub the sign-in page went away by itself once,
 and we don't know why. An emulator isn't a phone, so nothing here says that one works.
 
+**Around 4 January 2027 the maintainer looks at [record 7](../adr/0007-keep-nsh-and-the-rust-core.md#what-was-accepted) again,** if a proof is still open then. Signing in on Android is.
+
 ## What was run
 
 The installed app, with real clicks, against a real OAuth server on the same machine, with two made-up people. The test ends the app by killing it.

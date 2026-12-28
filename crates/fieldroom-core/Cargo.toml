@@ -11,10 +11,23 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = ["store"]
+# SQLite and the thread that owns it. Without it only `src/portable` is left, which needs no platform.
+store = ["dep:rusqlite"]
+
 [dependencies]
 # "bundled" compiles SQLite into the app, so every platform runs the same version.
-rusqlite = { version = "0.44", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"], optional = true }
 serde_json = "1"
 
 [dev-dependencies]
 tempfile = "3"
+
+[[test]]
+name = "drafts"
+required-features = ["store"]
+
+[[test]]
+name = "protocol"
+required-features = ["store"]

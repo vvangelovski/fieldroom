@@ -23,6 +23,7 @@ NATIVE = {"linux", "macos", "android"}
 A = {"scenarios/macos", "scenarios/android"}
 GATES = {"gates/session", "gates/macos", "gates/android"}
 WORKFLOWS = ROOT / ".github/workflows"
+PORTABLE = "crates/fieldroom-core/src/portable/"
 
 
 def lanes(*files):
@@ -44,6 +45,21 @@ class Routes(unittest.TestCase):
             # Rust.
             ("crates/fieldroom-core/tests/drafts.rs",): {"core"},
             ("crates/fieldroom-core/src/drafts.rs",): {"core"} | NATIVE | A,
+            ("crates/fieldroom-core/src/schema.rs",): {"core"} | NATIVE | A,
+            ("crates/fieldroom-core/Cargo.toml",): {"core"} | NATIVE | A,
+            # What only decides, and what only looks like it.
+            ("crates/fieldroom-core/src/portable/draft.rs",): {"core"},
+            ("crates/fieldroom-core/src/portable/new/deep.rs", "crates/fieldroom-core/tests/boundary.rs"): {"core"},
+            ("crates/fieldroom-core/src/portable/table.json",): {"core"} | NATIVE | A,
+            ("crates/fieldroom-core/src/portable.rs",): {"core"} | NATIVE | A,
+            ("crates/fieldroom-nsh/src/portable/draft.rs",): {"core"} | NATIVE | A,
+            # A portable file hides nothing beside it.
+            ("crates/fieldroom-core/src/portable/draft.rs", "crates/fieldroom-nsh/src/lib.rs"): {"core"} | NATIVE | A,
+            ("crates/fieldroom-core/src/portable/draft.rs", "crates/fieldroom-core/src/schema.rs"): {"core"} | NATIVE | A,
+            ("crates/fieldroom-core/src/portable/draft.rs", "experiments/platform/session/src/secrets.rs"): {"core"} | GATES,
+            ("crates/fieldroom-core/src/portable/draft.rs", "tools/local/plan.py"): set(ALL),
+            ("crates/fieldroom-core/src/portable/draft.rs", "something/new.py"): set(ALL),
+            ("crates/fieldroom-core/src/portable/draft.rs", "protocol/v1/command.json", "docs/a.md"): {"core", "django"},
             ("crates/fieldroom-nsh/src/lib.rs",): {"core"} | NATIVE | A,
             ("Cargo.lock",): {"core"} | NATIVE | A,
             # What both sides read.
@@ -65,6 +81,12 @@ class Routes(unittest.TestCase):
             ("experiments/renderers/flutter/ui/lib/src/app.dart",): set(),
             # How things are checked, and what nobody thought of.
             ("tools/local/plan.py",): set(ALL),
+            ("tools/local/checks.py",): set(ALL),
+            ("tools/local/test_plan.py",): set(ALL),
+            ("tools/local/ci_times.py",): set(),
+            ("tools/local/ci_times.py", "tools/local/doctor.py"): set(ALL),
+            ("experiments/platform/tests/by_hand.py",): set(),
+            ("experiments/platform/tests/installed.py",): GATES,
             (".github/workflows/new.yml",): set(ALL),
             ("Makefile",): set(ALL),
             ("something/new.py",): set(ALL),
@@ -86,9 +108,31 @@ class Routes(unittest.TestCase):
         """`targets.INPUTS` says what each app is built from. Each of its files has to lead to that app, tests of its parts aside."""
         for app, wanted in {"example": NATIVE, "a": A}.items():
             for name in plan.names(git("ls-files", "-z", "--", *targets.INPUTS[app])):
-                if not name.endswith(".md") and "/tests/" not in name:
+                if not name.endswith(".md") and "/tests/" not in name and not name.startswith(PORTABLE):
                     with self.subTest(app=app, file=name):
                         self.assertLessEqual(wanted, set(plan.route(name)[0]))
+
+    def test_what_no_check_runs_is_run_by_no_check(self):
+        """The two tools without a lane. Whatever starts to use one of them makes it a part of a check, and then it needs its lanes."""
+        for name in ("ci_times", "by_hand"):
+            own = [file for file in plan.names(git("ls-files", "-z")) if file.endswith(f"/{name}.py")]
+            self.assertEqual([plan.route(file)[0] for file in own], [()])
+            texts = [file for file in plan.names(git("ls-files", "-z", "--", "*.py", "*.sh", "*.yml", "*.swift", "Makefile"))
+                     if file not in own and re.search(rf"\b{name}\b", (ROOT / file).read_text())]
+            # This file names them, and plan.py has their routes.
+            self.assertEqual(sorted(texts), ["tools/local/plan.py", "tools/local/test_plan.py"], name)
+            self.assertEqual((ROOT / "tools/local/plan.py").read_text().count(name), 1)
+
+    def test_a_plan_says_which_file_asks_for_a_mac(self):
+        none = plan.Plan("test", [f"{PORTABLE}draft.rs"])
+        self.assertEqual((none.mac, list(none.lines())[-1]), ({}, "No job needs a Mac."))
+        some = plan.Plan("test", [f"{PORTABLE}draft.rs", "experiments/platform/tests/installed.py"])
+        self.assertEqual(some.mac, {"gates/macos": ["experiments/platform/tests/installed.py: the platform proofs"]})
+        said = "\n".join(some.mac_lines())
+        for text in ("1 of 3", "gates/macos", "experiments/platform/tests/installed.py", plan.MAC["gates/macos"]):
+            self.assertIn(text, said)
+        self.assertNotIn("portable", said)
+        self.assertEqual(set(plan.Plan("test", full="you asked for it").mac), set(plan.MAC))
 
     def test_changes_that_were_real(self):
         """What two commits changed, written down here because CI's clones don't have the history."""
@@ -150,6 +194,35 @@ class Differences(Case):
         found = self.pull_request(self.commit())
         self.assertEqual(found.files, ["crates/fieldroom-nsh/src/a.rs", "docs/a.md"])
         self.assertIn("macos", found.lanes)
+
+    def test_into_and_out_of_the_portable_part_is_a_change_of_both(self):
+        inside, outside = "crates/fieldroom-core/src/portable/a.rs", "crates/fieldroom-core/src/a.rs"
+        for number, (before, after) in enumerate([(inside, outside), (outside, inside)]):
+            with self.subTest(before):
+                self.git("checkout", "-qB", f"move-{number}", "main")
+                self.write(before, "the same\n" * 50)
+                start = self.commit()
+                (self.root / after).parent.mkdir(parents=True, exist_ok=True)
+                self.git("mv", before, after)
+                found = self.pull_request(self.commit(), start)
+                self.assertEqual(found.files, sorted([inside, outside]))
+                self.assertEqual(set(found.lanes), {"core"} | NATIVE | A)
+
+    def test_a_deleted_portable_file_is_a_portable_change(self):
+        self.write("crates/fieldroom-core/src/portable/a.rs", "1")
+        self.main = self.commit()
+        (self.root / "crates/fieldroom-core/src/portable/a.rs").unlink()
+        self.assertEqual(self.pull_request(self.commit()).lanes, ["core"])
+
+    def test_an_old_base_still_gives_the_whole_branch(self):
+        """The base in the event may be older than the commit where the branch began."""
+        old = self.main
+        self.write("README.md", "1")
+        self.commit()
+        self.write("Cargo.toml", "1")
+        self.commit()
+        self.write("crates/fieldroom-core/src/portable/a.rs", "1")
+        self.assertIn("macos", self.pull_request(self.commit(), old).lanes)
 
     def test_a_deleted_lockfile_counts(self):
         self.write("Cargo.lock", "1")
@@ -245,6 +318,17 @@ class Judging(unittest.TestCase):
         whole["gates"]["result"] = "failure"
         self.assertEqual(self.problems(whole), ["gates says failure"])
 
+    def test_a_called_workflow_without_a_machine_gives_no_results(self):
+        """Main's run 52353700606: no Mac came for one of the three, and GitHub gave nothing for the two that had passed."""
+        whole = needs(ALL, gates={"result": "abandoned", "outputs": {}})
+        found, problems = plan.judge(whole, "push")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("gates says abandoned", problems[0])
+        self.assertEqual({found[lane][1] for lane in GATES}, {"not given"})
+        self.assertEqual(found["scenarios/macos"][1], "success")
+        # A workflow that says it passed, and doesn't say what did, isn't believed.
+        self.assertEqual(len(self.problems(needs(ALL, gates={"result": "success", "outputs": {}}))), 3)
+
     def test_a_job_that_ran_without_being_chosen(self):
         self.assertIn("not chosen", self.problems(needs(["django"], macos={"result": "success", "outputs": {}}))[0])
 
@@ -320,6 +404,19 @@ class Workflows(unittest.TestCase):
         for group, file in called.items():
             self.assertEqual({f"{group}/{job}" for job in self.jobs(file)}, {lane for lane in plan.LANES if lane.startswith(f"{group}/")})
 
+    def test_the_portable_part_is_built_alone(self):
+        """Its route leaves out every app because of this. Without these lines it would have to go."""
+        core = self.jobs("ci.yml")["core"]
+        for command in ("cargo test -p fieldroom-core --locked --no-default-features\n", "cargo test -p fieldroom-core --locked\n",
+                        "cargo clippy -p fieldroom-core --all-targets --locked --no-default-features -- -D warnings\n"):
+            self.assertIn(f"      - run: {command}", core)
+
+    def test_a_full_plan_has_every_mac(self):
+        for name, full in (("schedule", False), ("workflow_dispatch", False), ("pull_request", True)):
+            self.assertEqual(set(plan.event(name, {}, full=full).mac), {"macos", "scenarios/macos", "gates/macos"})
+        starts = {f"{file.name}: {job}" for file in WORKFLOWS.glob("*.yml") for job, body in self.jobs(file.name).items() if "runs-on: macos" in body}
+        self.assertEqual(starts, {"ci.yml: macos", "renderers.yml: macos", "platform-gates.yml: macos"})
+
     def test_the_result_waits_for_every_job_and_always_runs(self):
         ci = self.jobs("ci.yml")
         result = ci.pop("result")
@@ -378,6 +475,33 @@ class Times(unittest.TestCase):
         found = ci_times.summary([self.run_of(first, first | {"id": "other", "run_attempt": 2, "created_at": "2026-12-28T11:00:00Z"}, attempt=2)])
         self.assertEqual((found["jobs"], found["runner_minutes"], found["longest_wait"]), (1, 1, 0))
 
+    def test_when_somebody_was_told(self):
+        quick = self.job("core", "2026-12-28T10:00:00Z", "2026-12-28T10:01:00Z")
+        slow = self.job("linux", "2026-12-28T10:00:00Z", "2026-12-28T10:05:00Z")
+        mac = self.job("macos", "2026-12-28T10:10:00Z", "2026-12-28T10:20:00Z", label="macos-15")
+        found = ci_times.waits([self.run_of(quick, slow, mac)])
+        self.assertEqual((found["first_word"], found["all_done"], found["without_macs"]), (60, 1200, 300))
+        self.assertEqual((found["last_job"], found["last_was_a_mac"], found["mac_minutes"]), ("macos", True, 10))
+        early = self.job("linux", "2026-12-28T10:00:00Z", "2026-12-28T10:00:30Z", conclusion="failure")
+        self.assertEqual(ci_times.waits([self.run_of(quick, early)])["first_word"], 30)
+
+    def test_without_an_answer_from_each_job_nothing_is_done(self):
+        quick = self.job("core", "2026-12-28T10:00:00Z", "2026-12-28T10:01:00Z")
+        never = self.job("macos", "2026-12-28T10:00:00Z", "2026-12-28T10:15:00Z", runner="", conclusion="cancelled", label="macos-15")
+        found = ci_times.waits([self.run_of(quick, never)])
+        self.assertEqual((found["first_word"], found["all_done"], found["last_job"], found["mac_minutes"]), (60, None, None, 0))
+        self.assertEqual(ci_times.summary([self.run_of(quick, never)])["macos_given_up"], 1)
+
+    def test_the_replay_names_what_asked_for_a_mac(self):
+        found = ci_times.replay([f"{PORTABLE}draft.rs", "crates/fieldroom-core/src/schema.rs", "README.md"])
+        self.assertEqual(found["mac"], ["macos", "scenarios/macos"])
+        self.assertEqual(found["why"], {"persistence": ["crates/fieldroom-core/src/schema.rs"]})
+        self.assertEqual(ci_times.replay([f"{PORTABLE}draft.rs"]), {"mac": [], "native": False, "why": {}})
+        for file, name in {"tools/local/plan.py": "how things are checked", "experiments/platform/tests/installed.py": "sign-in and secrets",
+                           "examples/inspections/src/ui/index.tsx": "screens and scenarios", "Cargo.lock": "build inputs",
+                           "crates/fieldroom-nsh/src/lib.rs": "platform bridge or driver", "new/x.py": "a path that no route knows"}.items():
+            self.assertEqual(ci_times.kind(file), name)
+
 
 class Commands(unittest.TestCase):
     """`make plan`, `make fast` and `make verify-changed`, with checks that only say their names."""
@@ -410,6 +534,14 @@ class Commands(unittest.TestCase):
     def test_a_change_of_the_core_s_tests_asks_for_no_native_tool(self):
         self.assertEqual(self.start("fast", "crates/fieldroom-core/tests/drafts.rs"), ["documents", "core"])
         self.doctor.missing.assert_not_called()
+
+    def test_a_portable_change_asks_for_no_native_tool(self):
+        for command in ("fast", "verify_changed"):
+            self.ran.clear()
+            self.assertEqual(self.start(command, f"{PORTABLE}draft.rs"), ["documents", "core"])
+        self.doctor.missing.assert_not_called()
+        for need in ("nsh", "linux"):
+            getattr(self.doctor, f"need_{need}").assert_not_called()
 
     def test_fast_says_what_it_leaves(self):
         self.start("fast", "examples/inspections/App.tsx", missing=["nsh"])

@@ -3,6 +3,8 @@
 Measured on 28 December 2026, before and after [one planner](../local-verification.md#which-change-needs-what) began to decide which checks a change needs.
 **The local targets are met, except for the release package after a change in Rust. The two targets for CI are open:** they need real pull requests, and there are none yet.
 
+[The next step](1-fewer-mac-waits.md) looks at the waits for a Mac alone, and gives the core a part that needs none.
+
 | Measure | Target | Before | After | |
 |---|---|---|---|---|
 | Lints and formats of a change, warm | under 15 s | | 0.3 s for the core | observed, Mac |
@@ -88,15 +90,15 @@ Not measured there: PostgreSQL, Android and a development build. No app was star
 
 - **The package after a change in Rust.** NSH builds a release as one piece with full optimization, so a comment costs as much as a new feature. We didn't try another setting, because it would be another
   app than the one we ship. While you work, `nsh test` or `nsh dev` use a development build: on Linux, the seven screen tests with their build took 43 to 45 s after a change in the core.
-- **The core's code still needs all three platforms,** because all of it touches the store. So a pull request there waits for a Mac.
+- **Most of the core's code still needs all three platforms,** because it touches the store. [Its portable part](1-fewer-mac-waits.md) no longer does.
 - **Macs at GitHub.** No plan makes one come sooner. When none comes, `result` fails, and the job has to be started again.
 - **The core reads nothing of the protocol but ids and answers.** Its tests use those from the shared examples. The manifest, snapshots, errors and receipts are only checked in Django until the core has a reader.
-- **On `main`, `android` fails** since `25b50fe`: two of the example's screen tests, about a draft that arrives late. It was so before this change.
+- `android` failed on `main` from `25b50fe` on, with two screen tests about a draft that arrives late. Since `b7b40b6` it passes.
 
 ## Measure again
 
 ```sh
-python3 tools/local/ci_times.py 100              # pull requests: a table, and the raw answers in .local/ci
+python3 tools/local/ci_times.py 100              # pull requests: tables, and the raw answers in .local/ci
 python3 tools/local/ci_times.py 20 push          # main
 make fast                                        # each run leaves its times in .local/runs/<time>-fast/summary.json
 ```
