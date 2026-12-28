@@ -24,7 +24,7 @@ script.** Safari, a tablet and a phone weren't tried. It's an experiment. No dec
   [Steps for an iPad](ipad.md) are ready.
 - Hours. In WebKitGTK the app was open for 8 minutes without a server, and then started again with a clock 8 hours ahead. A browser may
   also delete a site's data by its own rules, and [WebKit's](https://webkit.org/blog/14403/updates-to-storage-policy/) are kinder to an app on the Home Screen.
-- Sending photos. The [protocol](../../protocol/README.md) has none yet, so they stay on the device, and the app says so.
+- Photos on a slow connection. They're sent, and [as the protocol says](../../protocol/README.md#photos), but only a broken connection was tried.
 - Signing in. It uses the example's development token, and one account.
 - An update of the app while work waits, two open tabs, and a full disk.
 

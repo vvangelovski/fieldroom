@@ -161,6 +161,7 @@ def main(site, python, seconds="5", pictures=""):
         "DJANGO_SETTINGS_MODULE": "web_settings",
         "FIELDROOM_WEB_SITE": str(Path(site).resolve()),
         "FIELDROOM_WEB_DB": str(folder / "db.sqlite3"),
+        "FIELDROOM_WEB_MEDIA": str(folder / "media"),
     }
 
     def django(*arguments):
@@ -260,7 +261,9 @@ def main(site, python, seconds="5", pictures=""):
         app.sees("Nothing waits to be sent")
         app.gone("Pump 3")
         assert inspections() == [["Pump 3", "repair", "Replace belt"]], inspections()
-        step("with the server back, one was accepted, without a press")
+        sizes = shell("print(json.dumps([one.file.size for one in InspectionPhoto.objects.all()]))")
+        assert len(sizes) == 1 and sizes[0] > 100_000, sizes
+        step(f"with the server back, one was accepted with its photo ({sizes[0] / 1e6:.1f} MB), without a press")
         app.press("Boiler 1")
         app.sees("stale_revision")
         assert app.notes() == "Valve leaks", app.notes()

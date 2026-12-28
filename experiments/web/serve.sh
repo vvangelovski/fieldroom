@@ -8,6 +8,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 folder=.local/web-check
 export FIELDROOM_WEB_HOST="${1:-}" FIELDROOM_WEB_SITE="$PWD/$folder/site/Fieldroom Web Check" FIELDROOM_WEB_DB="$PWD/$folder/db.sqlite3"
+export FIELDROOM_WEB_MEDIA="$PWD/$folder/media"
 export PYTHONPATH="$PWD/experiments/web/server:$PWD/examples/inspections-server" DJANGO_SETTINGS_MODULE=web_settings
 mkdir -p "$folder"
 [ -x .nsh-dist/nsh/bin/nsh ] || scripts/install-nsh.sh

@@ -2,7 +2,7 @@
 import { cleanup, mount, network, Picker, Scroll, signal, Text, View } from "nsh";
 import { Inspection } from "../../../examples/inspections/src/Inspection";
 import { Action, Heading, Status } from "../../../examples/inspections/src/ui";
-import { addPhoto, onOverview, type Overview, overview, send, sync } from "./src/store";
+import { addPhoto, onOverview, type Overview, overview, removePhotos, send, sync } from "./src/store";
 
 function App() {
   const seen = signal<Overview>({ account: null, takenAt: null, jobs: [], waiting: 0 });
@@ -67,11 +67,14 @@ function App() {
               <View class="gap-5">
                 <Inspection jobId={job()!.id} />
                 <Action label="Add photo" onPress={() => photo(job()!.id)} />
+                <If when={job()!.photos}>
+                  <Action label="Remove photos" onPress={() => attempt(() => removePhotos(open()!))} />
+                </If>
                 <Action label="Send inspection" onPress={() => attempt(() => send(open()!))} />
               </View>
             </If>
             <Text class="text-sm text-muted-foreground">
-              {`Photos on this device: ${job()!.photos} (the server can't take photos yet)`}
+              {`Photos on this device: ${job()!.photos}`}
             </Text>
           </View>
         </If>

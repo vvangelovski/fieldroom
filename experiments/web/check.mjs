@@ -20,6 +20,7 @@ const env = {
   DJANGO_SETTINGS_MODULE: "web_settings",
   FIELDROOM_WEB_SITE: resolve(site),
   FIELDROOM_WEB_DB: join(folder, "db.sqlite3"),
+  FIELDROOM_WEB_MEDIA: join(folder, "media"),
 };
 const django = (...args) => execFileSync(python, ["-m", "django", ...args], { env, encoding: "utf8" });
 const shell = (code) => {
@@ -29,6 +30,11 @@ const shell = (code) => {
 const inspections = () =>
   shell(
     "rows = Inspection.objects.order_by('pk').values_list('work_order__asset_label', 'result', 'notes')\nprint(json.dumps(list(rows)))",
+  );
+/** The digests of the files that Django stored. */
+const storedPhotos = () =>
+  shell(
+    "import hashlib\nprint(json.dumps(sorted(hashlib.sha256(one.file.read()).hexdigest() for one in InspectionPhoto.objects.all())))",
   );
 
 let server;
@@ -83,18 +89,36 @@ async function fillIn(asset, notes) {
   await sees("Saved on device");
 }
 
+async function addPhoto(buffer) {
+  const chooser = page.waitForEvent("filechooser");
+  await press("Add photo");
+  await (await chooser).setFiles({ name: "belt.jpg", mimeType: "image/jpeg", buffer });
+}
+
+/** The digests of the photos in the browser, made from their bytes and not from what the app says. */
+const keptPhotos = () =>
+  page.evaluate(async () => {
+    const db = await new Promise((done) => (indexedDB.open("fieldroom").onsuccess = (event) => done(event.target.result)));
+    const photos = await new Promise(
+      (done) => (db.transaction("photos").objectStore("photos").getAll().onsuccess = (event) => done(event.target.result)),
+    );
+    db.close();
+    const hash = async ({ bytes }) => new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex();
+    return (await Promise.all(photos.map(hash))).sort();
+  });
+
 /** A picture as large as a phone's, with enough in it that it doesn't compress to nothing. */
-async function makePhoto() {
-  const base64 = await page.evaluate(async () => {
+async function makePhoto(seed = 1) {
+  const base64 = await page.evaluate(async (seed) => {
     const canvas = new OffscreenCanvas(4032, 3024);
     const drawing = canvas.getContext("2d");
     const pixels = drawing.createImageData(4032, 3024);
     const words = new Uint32Array(pixels.data.buffer);
-    for (let i = 0; i < words.length; i++) words[i] = 0xff000000 | (Math.imul(i, 2654435761) & 0x3f3f3f);
+    for (let i = 0; i < words.length; i++) words[i] = 0xff000000 | (Math.imul(i + seed, 2654435761) & 0x3f3f3f);
     drawing.putImageData(pixels, 0, 0);
     const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
     return new Uint8Array(await blob.arrayBuffer()).toBase64();
-  });
+  }, seed);
   return Buffer.from(base64, "base64");
 }
 
@@ -121,9 +145,7 @@ try {
 
   await fillIn("Pump 3", "Replace belt");
   const photo = await makePhoto();
-  const chooser = page.waitForEvent("filechooser");
-  await press("Add photo");
-  await (await chooser).setFiles({ name: "belt.jpg", mimeType: "image/jpeg", buffer: photo });
+  await addPhoto(photo);
   await sees("Photos on this device: 1");
   const kept = await page.evaluate(async () => {
     const db = await new Promise((done) => (indexedDB.open("fieldroom").onsuccess = (event) => done(event.target.result)));
@@ -137,6 +159,8 @@ try {
   assert.deepEqual([kept.width, kept.height], [2048, 1536]);
   const mb = (size) => `${(size / 1e6).toFixed(1)} MB`;
   step(`a photo of 12 megapixels (${mb(photo.length)}) is kept, scaled to 2048 pixels (${mb(kept.size)})`);
+  await addPhoto(await makePhoto(2));
+  await sees("Photos on this device: 2");
   await picture("offline-draft");
   await press("Send inspection");
   await sees("1 not sent yet");
@@ -156,9 +180,11 @@ try {
   assert.equal(await page.getByRole("textbox", { name: "Notes" }).inputValue(), "Only a draft");
   await press("Lift, north side");
   await press("Pump 3");
-  await sees("Photos on this device: 1");
+  await sees("Photos on this device: 2");
+  const digests = await keptPhotos();
+  assert.equal(digests.length, 2);
   await press("Pump 3");
-  step("two inspections, a draft and the photo are there after the browser was killed, still without a server");
+  step("two inspections, a draft and both photos are there after the browser was killed, still without a server");
 
   // The dispatcher changes a job meanwhile, and the answer to the other one gets lost on its way back.
   shell(
@@ -171,10 +197,28 @@ try {
       await route.abort("connectionreset");
     } else await route.continue();
   });
+  // Of the first two uploads, only one arrives.
+  const uploads = [];
+  await context.route("**/attachments/*", async (route) => {
+    uploads.push(route.request().url().split("/").at(-1));
+    if (uploads.length === 2) await route.abort("connectionreset");
+    else await route.continue();
+  });
+  lost = -2;
   await startServer();
   await press("Sync now");
+  await page.waitForFunction(() => document.body.innerText.includes("Failed to fetch"));
+  assert.deepEqual([...uploads].sort(), digests);
+  assert.equal(inspections().length, 0);
+  await sees("2 not sent yet");
+  step("the connection broke in the second photo: nothing was done, and all of it is still there");
+
+  const [arrived, broken] = uploads;
+  await press("Sync now");
+  for (let tries = 0; lost < 1 && tries < 150; tries++) await sleep(100);
   await sees("Failed to fetch");
-  assert.equal(lost, 1);
+  assert.deepEqual(uploads, [arrived, broken, broken]);
+  step("synced again, only the photo that didn't arrive is sent");
   assert.equal(inspections().length, 1);
   await sees("2 not sent yet");
   step("an answer got lost: Django did it, and the app still says that it isn't sent");
@@ -184,7 +228,10 @@ try {
   await sees("Boiler 1 (refused)");
   await page.getByRole("button", { name: "Pump 3" }).waitFor({ state: "detached", timeout: 15_000 });
   assert.deepEqual(inspections(), [["Pump 3", "repair", "Replace belt"]]);
-  step("sent again, Django did it once, and the job left the list");
+  assert.deepEqual(storedPhotos(), digests);
+  assert.equal(uploads.length, 3);
+  assert.deepEqual(await keptPhotos(), []);
+  step("sent again, Django did it once and has both photos, byte for byte. They left the device, and the job left the list");
 
   await press("Boiler 1");
   await sees("The server refused it: stale_revision");

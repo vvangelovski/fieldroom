@@ -49,4 +49,5 @@ export const send = (jobId: string) => host.call("store.send", { jobId });
 export const sync = () => host.call("store.sync", null, { timeout: 0 });
 export const addPhoto = (jobId: string, type: string, base64: string) =>
   host.call("store.addPhoto", { jobId, type, base64 });
+export const removePhotos = (jobId: string) => host.call("store.removePhotos", { jobId });
 export const onOverview = (listener: () => void) => host.on("store.overviewChanged", listener);

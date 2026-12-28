@@ -18,7 +18,8 @@ tailscale serve --bg 8765                             # in a second window. Only
 5. Open Boiler 1, write a note, and wait for "Saved on device". Swipe the app away and open it again. **The note is there, and so is "1 not sent yet".**
 6. Leave it for a few hours, still in airplane mode, and look again. **Nothing is missing.**
 7. Turn the connection on, wait for Tailscale, and open the app. **"Nothing waits to be sent", and Pump 3 is gone from the list.**
+8. On the Mac, the photo is in `.local/web-check/media/inspections`. **It's the one you took.**
 
-Write down the iPadOS version, and for each bold line if it was so. The photo stays on the iPad: Django can't take photos yet.
+Write down the iPadOS version, and for each bold line if it was so.
 
 **Afterwards**, on the Mac: `tailscale serve --https=443 off`, and Ctrl+C in the first window.

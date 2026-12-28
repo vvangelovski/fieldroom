@@ -54,13 +54,36 @@ async function transact(stores, work) {
   return result;
 }
 
+/** The name of a photo on the server: the SHA-256 of its bytes. */
+async function digestOf(bytes) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** The photos of a job, each with its key and its digest. Those from before the server took photos have none stored. */
+async function photosOf(jobId) {
+  const photos = (await database()).transaction("photos").objectStore("photos").index("jobId");
+  const [rows, keys] = await Promise.all([wait(photos.getAll(jobId)), wait(photos.getAllKeys(jobId))]);
+  // Hashing would end a transaction, so it's done here, outside of any.
+  return Promise.all(
+    rows.map(async (row, index) => ({ ...row, key: keys[index], digest: row.digest ?? (await digestOf(row.bytes)) })),
+  );
+}
+
+const inspectAction = (manifest) => manifest.resources[0].actions.find((one) => one.key === "inspect");
+const photosField = (manifest) => inspectAction(manifest).fields.find((one) => one.kind === "photos");
+
 const get = async (store, key) => wait((await database()).transaction(store).objectStore(store).get(key));
 
-async function request(path, options = {}) {
+// It's uncertain if it was done, or it can't be done right now. The same goes again later.
+const isForLater = ({ status }) => status === 401 || status === 429 || status >= 500;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+async function request(path, { seconds = 20, ...options } = {}) {
   const response = await fetch(API + path, {
     ...options,
     headers: { ...HEADERS, ...options.headers },
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(seconds * 1000),
   });
   let body;
   try {
@@ -85,18 +108,16 @@ export async function createHost(player) {
     const commands = await wait((await database()).transaction("commands").objectStore("commands").getAll());
     for (const { jobId, state, command } of commands) {
       if (state !== "waiting") continue;
-      const answer = await request(`resources/jobs/${encodeURIComponent(jobId)}/actions/inspect`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(command),
-      });
+      const answer = await sendCommand(jobId, command);
       if (answer.ok) {
-        await transact(["commands", "drafts"], (store) => {
+        const sent = new Set(Object.values(command.answers).flat());
+        const photos = (await photosOf(jobId)).filter((one) => sent.has(one.digest));
+        await transact(["commands", "drafts", "photos"], (store) => {
           store("commands").delete(jobId);
           store("drafts").delete(jobId);
+          for (const { key } of photos) store("photos").delete(key);
         });
-      } else if (answer.status === 429 || answer.status >= 500 || answer.status === 401) {
-        // It's uncertain if it was done, so the same command goes again later.
+      } else if (isForLater(answer)) {
         throw new Error(`the server answered ${answer.status}`);
       } else {
         const reason = answer.body?.error?.code ?? `status ${answer.status}`;
@@ -114,6 +135,35 @@ export async function createHost(player) {
     });
     changed();
   }
+
+  /** The command goes first. The server then says which of its photos it doesn't have. */
+  async function sendCommand(jobId, command) {
+    const post = () =>
+      request(`resources/jobs/${encodeURIComponent(jobId)}/actions/inspect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(command),
+      });
+    const isMissing = (answer) => answer.body?.error?.code === "attachments_missing";
+    const first = await post();
+    if (!isMissing(first)) return first;
+    const photos = await photosOf(jobId);
+    for (const digest of first.body.error.missing) {
+      const photo = photos.find((one) => one.digest === digest);
+      if (!photo) return { ok: false, status: 0, body: { error: { code: "a photo is gone from this device" } } };
+      const answer = await request(`resources/jobs/attachments/${digest}`, {
+        method: "PUT",
+        headers: { "Content-Type": photo.type },
+        body: photo.bytes,
+        // 5 MB on a slow connection.
+        seconds: 300,
+      });
+      if (!answer.ok) return answer;
+    }
+    const second = await post();
+    if (isMissing(second)) throw new Error("the server lost a photo");
+    return second;
+  }
   const quietly = () => sync().catch((error) => console.warn("sync:", error.message));
   addEventListener("online", quietly);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && quietly());
@@ -130,18 +180,37 @@ export async function createHost(player) {
       }),
     "store.addPhoto": async ({ jobId, type, base64 }) => {
       const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-      await transact(["photos"], (store) => void store("photos").add({ jobId, type, bytes }));
+      if (bytes.length > MAX_PHOTO_BYTES) throw new Error("this photo is too large to send");
+      const digest = await digestOf(bytes);
+      const photos = await photosOf(jobId);
+      // The same one twice says nothing more, and the server refuses it.
+      if (photos.some((one) => one.digest === digest)) return;
+      const most = photosField(await get("meta", "manifest"))?.max_count;
+      if (photos.length >= most) throw new Error(`${most} photos at most`);
+      await transact(["photos"], (store) => void store("photos").add({ jobId, type, bytes, digest }));
+      changed();
+    },
+    "store.removePhotos": async ({ jobId }) => {
+      const photos = await photosOf(jobId);
+      await transact(["photos"], (store) => {
+        for (const { key } of photos) store("photos").delete(key);
+      });
       changed();
     },
     "store.send": async ({ jobId }) => {
+      const digests = [...new Set((await photosOf(jobId)).map((one) => one.digest))];
       await transact(["meta", "drafts", "commands"], async (store) => {
         const jobs = await wait(store("meta").get("jobs"));
         const manifest = await wait(store("meta").get("manifest"));
         const job = jobs.records.find((one) => one.id === jobId);
-        const action = manifest.resources[0].actions.find((one) => one.key === "inspect");
+        const action = inspectAction(manifest);
+        const field = photosField(manifest);
         const draft = await wait(store("drafts").get(jobId));
         if (!job) throw new Error("this job isn't yours any more");
         if (!draft?.answers.result) throw new Error("Choose a result first");
+        // Otherwise they'd be left out without a word.
+        if (digests.length && !field) throw new Error("the server doesn't take photos. Sync, or remove them");
+        if (digests.length > field?.max_count) throw new Error(`${field.max_count} photos at most`);
         // The draft stays until the server accepted the command.
         store("commands").put({
           jobId,
@@ -150,7 +219,8 @@ export async function createHost(player) {
             command_id: crypto.randomUUID(),
             base_revision: job.revision,
             action_version: action.version,
-            answers: draft.answers,
+            // Fixed here, so that a photo added later can't change what a retry sends.
+            answers: { ...draft.answers, ...(digests.length && { [field.key]: digests }) },
           },
         });
       });
