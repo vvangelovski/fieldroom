@@ -64,7 +64,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Use the packaged app, kill it and start it again
         run: |
-          app=$(find examples/inspections/.nsh/out -type f -perm -u+x ! -name '*.so*' ! -name '*.tar.gz' | head -1)
+          app=$(find .nsh/out -type f -perm -u+x ! -name '*.so*' ! -name '*.tar.gz' | head -1)
           dbus-run-session -- xvfb-run -s '-screen 0 1280x1024x24' \
             /usr/bin/python3 examples/inspections/tests/installed_linux.py "$app" pictures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -103,8 +103,8 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Install the app, use it, kill it and start it again
         run: |
-          find examples/inspections/.nsh/out -maxdepth 2
-          cp -R "$(find examples/inspections/.nsh/out -name '*.app' -maxdepth 2 | head -1)" /Applications/
+          find .nsh/out -maxdepth 2
+          cp -R "$(find .nsh/out -name '*.app' -maxdepth 2 | head -1)" /Applications/
           swift examples/inspections/tests/installed_macos.swift "/Applications/Fieldroom Inspections.app" "$PWD/pictures"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -163,9 +163,9 @@ jobs:
           adb shell settings put global transition_animation_scale 0
       - name: Install the app, use it, kill it and start it again
         run: |
-          find examples/inspections/.nsh/out -maxdepth 2
+          find .nsh/out -maxdepth 2
           python3 examples/inspections/tests/installed_android.py \
-            "$(find examples/inspections/.nsh/out -name '*.apk' | head -1)" pictures
+            "$(find .nsh/out -name '*.apk' | head -1)" pictures
       - run: nsh test examples/inspections --target android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

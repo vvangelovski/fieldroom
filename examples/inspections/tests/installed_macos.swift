@@ -130,6 +130,7 @@ final class App {
 }
 
 let space: CGKeyCode = 49
+let down: CGKeyCode = 125
 let arguments = CommandLine.arguments
 guard arguments.count > 1 else { fail("give the path of the .app") }
 guard AXIsProcessTrusted() else { fail("this terminal has no Accessibility permission") }
@@ -153,8 +154,10 @@ for element in app.all() where !name(element).isEmpty {
     print("  \(text(element, kAXRoleAttribute)) \(text(element, kAXSubroleAttribute)): \(name(element))")
 }
 picture("1-first-start")
-app.tab(to: "Needs repair")
-app.press(space)
+// A group of choices is one stop. The arrows go through it, and choose.
+app.tab(to: "Pass")
+app.press(down)
+until("the next choice") { app.checked("Needs repair") ? true : nil }
 app.named("Saved on device")
 app.tab(to: "Notes")
 app.type(typed)

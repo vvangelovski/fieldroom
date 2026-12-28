@@ -136,8 +136,10 @@ def main(package, pictures=None):
             print(f"  {node['class']}: {name(node)!r} focusable={node['focusable']} checked={node['checked']}")
     picture("1-first-start")
 
-    tab_to("Needs repair")
-    key("KEYCODE_SPACE")
+    # A group of choices is one stop. The arrows go through it, and choose.
+    tab_to("Pass")
+    key("KEYCODE_DPAD_DOWN")
+    wait("the next choice", lambda found: any(name(n) == "Needs repair" and n["checked"] == "true" for n in found))
     named("Saved on device")
     tab_to("Notes")
     shell("input", "text", NOTES.replace(" ", "%s"))

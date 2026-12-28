@@ -77,14 +77,11 @@ export function Field(props: {
 
 /** What happened to the person's work. Screen readers hear when it changes. */
 export function Status(props: { children: string }) {
+  // The role is on a view around the text. On the text itself, GTK tells a screen reader that
+  // there's a status, but not what it says.
   return (
-    <Text
-      role="status"
-      testID="status"
-      accessibilityLiveRegion="polite"
-      class="text-base text-foreground"
-    >
-      {props.children}
-    </Text>
+    <View role="status" accessibilityLiveRegion="polite">
+      <Text class="text-base text-foreground">{props.children}</Text>
+    </View>
   );
 }

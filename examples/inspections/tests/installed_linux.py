@@ -139,12 +139,14 @@ def main(executable, pictures=None):
             picture("1-first-start")
 
             app.take_keyboard()
-            app.tab_to("Needs repair")
-            app.key("space")
+            # A group of choices is one stop. The arrows go through it, and choose.
+            app.tab_to("Pass")
+            app.key("Down")
+            wait("the next choice", lambda: is_checked(app.named("Needs repair", "radio button")))
             app.says("Saved on device")
             app.tab_to("Notes")
             subprocess.run(["xdotool", "type", "--delay", "30", NOTES], check=True)  # noqa: S603, S607
-            wait("the notes", lambda: text_of(app.named("Notes")) == NOTES)
+            wait("the notes", lambda: text_of(app.named("Notes", "text")) == NOTES)
             app.says("Saved on device")
             picture("2-saved")
         finally:
@@ -156,7 +158,7 @@ def main(executable, pictures=None):
         try:
             app.says("Saved on device")
             assert app.process.pid != first
-            assert text_of(app.named("Notes")) == NOTES
+            assert text_of(app.named("Notes", "text")) == NOTES
             assert is_checked(app.named("Needs repair", "radio button"))
             assert not is_checked(app.named("Pass", "radio button"))
             picture("3-after-kill")
