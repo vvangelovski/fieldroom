@@ -696,6 +696,7 @@ version = "0.0.0"
 dependencies = [
  "nsh-core",
  "nsh-oauth2",
+ "nsh-platform-android",
  "session-experiment",
  "tokio",
 ]

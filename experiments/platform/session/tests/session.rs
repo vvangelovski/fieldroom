@@ -124,6 +124,11 @@ impl Secrets for Double {
     fn delete(&self, name: &str, _asking: Asking) -> Result<(), Problem> {
         self.with(|all| drop(all.remove(name)))
     }
+
+    fn start_over(&self) -> Result<(), Problem> {
+        *self.0.lock().unwrap() = Inside::default();
+        Ok(())
+    }
 }
 
 /// The address that a browser comes back with, after somebody pressed the service's buttons.
@@ -396,4 +401,19 @@ fn damaged_entries_are_removed_and_signing_in_works_again() {
     assert!(session.view().note.unwrap().contains("can’t be read"));
     assert!(store.names().is_empty());
     assert_eq!(sign_in(&mut session, "ana").kind, Kind::SignedIn);
+}
+
+#[test]
+fn a_store_that_cant_be_opened_any_more_is_started_over() {
+    let service = Service::start();
+    let (provider, store) = (service.provider(), Double::default());
+    sign_in(&mut restarted(&provider, &store), "ana");
+
+    store.fails(Some(Problem::Damaged));
+    let mut session = restarted(&provider, &store);
+    assert_eq!(session.view().kind, Kind::SignedOut);
+    assert!(session.view().note.unwrap().contains("can’t be read"));
+    assert!(store.names().is_empty());
+    assert_eq!(sign_in(&mut session, "ana").kind, Kind::SignedIn);
+    assert_eq!(restarted(&provider, &store).view().kind, Kind::SignedIn);
 }

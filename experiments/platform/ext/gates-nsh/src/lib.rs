@@ -2,6 +2,9 @@
 //!
 //! No token, code or address gets to a screen from here, and none ever comes back from one.
 
+#[cfg(target_os = "android")]
+mod wipe;
+
 use std::{
     sync::{
         LazyLock, Mutex, PoisonError,
@@ -180,7 +183,10 @@ impl Desk {
                 client_id: "fieldroom-gates".into(),
                 redirect: format!("{APP}:/signed-in"),
             };
-            let mut session = Session::new(provider, SystemStore::new(APP));
+            let store = SystemStore::new(APP);
+            #[cfg(target_os = "android")]
+            let store = store.with_wipe(wipe::wipe);
+            let mut session = Session::new(provider, store);
             session.restore(Asking::Quietly);
             for job in inbox {
                 job(&mut session);

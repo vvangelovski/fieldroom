@@ -8,5 +8,5 @@ mod secrets;
 mod session;
 
 pub use oauth::Provider;
-pub use secrets::{Asking, Problem, Secret, Secrets, SystemStore};
+pub use secrets::{Asking, Problem, Secret, Secrets, SystemStore, Wipe};
 pub use session::{Account, Attempt, Kind, Session, View};

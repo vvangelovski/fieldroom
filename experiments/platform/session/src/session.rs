@@ -151,9 +151,17 @@ impl Session {
                 for account in std::mem::take(&mut self.accounts).known {
                     let _ = self.secrets.delete(&token_of(&account.id), Asking::Quietly);
                 }
-                let _ = self.secrets.delete(ACCOUNTS, Asking::Quietly);
-                self.note =
-                    Some("What was stored can’t be read any more. Please sign in again".into());
+                let mut emptied = self.secrets.delete(ACCOUNTS, Asking::Quietly);
+                if emptied == Err(Problem::Damaged) {
+                    // It's the store and not an entry. Without a new one, nobody could ever sign in again.
+                    emptied = self.secrets.start_over();
+                }
+                self.note = Some(match emptied {
+                    Ok(()) => "What was stored can’t be read any more. Please sign in again".into(),
+                    Err(problem) => format!(
+                        "What was stored can’t be read any more, and not removed either: {problem}"
+                    ),
+                });
                 Kind::SignedOut
             }
             Err(Problem::Unavailable(why)) => {

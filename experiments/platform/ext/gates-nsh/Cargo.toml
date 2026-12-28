@@ -18,3 +18,7 @@ nsh-core = "=0.11.1"
 nsh-oauth2 = { path = "../nsh-oauth2" }
 session-experiment = { path = "../../session" }
 tokio = { version = "1", default-features = false, features = ["sync"] }
+
+# Also what `nsh-oauth2` uses. Only for removing a store that can't be opened any more.
+[target.'cfg(target_os = "android")'.dependencies]
+nsh-platform-android = { version = "=0.11.1", default-features = false }

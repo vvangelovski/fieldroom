@@ -66,11 +66,18 @@ pub trait Secrets: Send {
     fn write(&self, name: &str, secret: &Secret, asking: Asking) -> Result<(), Problem>;
     /// Removes it. It's fine if there's nothing.
     fn delete(&self, name: &str, asking: Asking) -> Result<(), Problem>;
+    /// Gives up everything that's stored, for when not even removing an entry works any more. An empty store
+    /// takes its place.
+    fn start_over(&self) -> Result<(), Problem>;
 }
+
+/// Removes what an app stored, without opening it. The error is a reason for people.
+pub type Wipe = fn() -> Result<(), String>;
 
 /// The store that the system has.
 pub struct SystemStore {
     service: String,
+    wipe: Option<Wipe>,
 }
 
 impl SystemStore {
@@ -78,6 +85,16 @@ impl SystemStore {
     pub fn new(service: impl Into<String>) -> Self {
         Self {
             service: service.into(),
+            wipe: None,
+        }
+    }
+
+    /// On Android the store is a file and a key. If one of them is lost or damaged, the library opens the store
+    /// never again, and can't remove it either. So the app brings a way to do that.
+    pub fn with_wipe(self, wipe: Wipe) -> Self {
+        Self {
+            wipe: Some(wipe),
+            ..self
         }
     }
 
@@ -116,6 +133,12 @@ impl Secrets for SystemStore {
     fn delete(&self, name: &str, asking: Asking) -> Result<(), Problem> {
         self.with(name, asking, Entry::delete_credential)?;
         Ok(())
+    }
+
+    fn start_over(&self) -> Result<(), Problem> {
+        self.wipe.map_or(Err(Problem::Damaged), |wipe| {
+            wipe().map_err(Problem::Unavailable)
+        })
     }
 }
 

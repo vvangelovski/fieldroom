@@ -84,6 +84,8 @@ def linux(package, service):
     from device_linux import Linux
 
     class Gates(Linux):
+        damages = ("entry",)
+
         def __init__(self):
             super().__init__("a", package)
             self.page = self.home.with_suffix(".page")
@@ -136,7 +138,7 @@ def linux(package, service):
         def unlock(self):
             pass
 
-        def damage(self):
+        def damage(self, how):
             raise Untested("only the desktop's own keyring could be damaged here")
 
         def places(self):
@@ -153,6 +155,8 @@ def android(package, service):
     chrome = "com.android.chrome"
 
     class Gates(Android):
+        damages = ("entry", "file", "file gone")
+
         def __init__(self):
             super().__init__("a", package)
             adb("reverse", "tcp:8766", "tcp:8766")
@@ -212,12 +216,20 @@ def android(package, service):
         def unlock(self):
             pass
 
-        def damage(self):
+        def damage(self, how):
+            """An entry that its key can't decrypt, a file that makes no sense, or a key without its file."""
             files = self._entries()
             if not files:
                 raise Failure(f"no store among {self._files()}")
             for file, text in files.items():
-                broken = re.sub(r"(<string [^>]*>)([^<]+)", lambda found: found[1] + found[2][::-1], text)
+                if how == "file gone":
+                    shell("rm", file)
+                    continue
+                if how == "entry":  # One letter, so it stays valid base64 and only the key notices.
+                    entries = r'(<string name="[^"]*(?:accounts|refresh:)[^>]*>[^<]{40})([^<])'
+                    broken = re.sub(entries, lambda found: found[1] + ("B" if found[2] == "A" else "A"), text)
+                else:
+                    broken = re.sub(r"(<string [^>]*>)([^<]+)", lambda found: found[1] + found[2][::-1], text)
                 if broken == text:
                     raise Failure("nothing to damage")
                 subprocess.run(["adb", "shell", f"cat > {file}"], input=broken.encode(), check=True)  # noqa: S603, S607
@@ -238,6 +250,7 @@ def macos(package, service):
     device_macos.FAMILY = APP
 
     class Gates(MacOS):
+        damages = ("entry",)
         started = time.strftime("%Y-%m-%d %H:%M:%S")
 
         def __init__(self):
@@ -325,7 +338,7 @@ def macos(package, service):
         def unlock(self):
             run("security", "unlock-keychain", "-p", "test", self._disposable())
 
-        def damage(self):
+        def damage(self, how):
             """Not the keychain, but an entry that has no sense."""
             for name in self.entries():
                 run("security", "delete-generic-password", "-s", APP, "-a", name)
@@ -522,15 +535,17 @@ def locked_store(person):
 
 def damaged_store(person):
     """What can't be read any more is said, and signing in works again."""
-    person.fresh()
-    person.sign_in("ana")
-    person.device.kill()
-    person.device.damage()
-    person.device.start()
-    person.says("Signed out", "What was stored can’t be read any more. Please sign in again")
-    person.sign_in("ana")
-    person.restart()
-    person.says("Signed in as Ana Test, not checked yet")
+    for how in person.device.damages:
+        person.fresh()
+        person.sign_in("ana")
+        person.device.kill()
+        person.device.damage(how)
+        person.device.start()
+        person.says("Signed out", "What was stored can’t be read any more. Please sign in again")
+        person.sign_in("ana")
+        person.restart()
+        person.says("Signed in as Ana Test, not checked yet")
+    return list(person.device.damages)
 
 
 def no_plaintext(person):
