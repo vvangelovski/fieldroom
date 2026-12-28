@@ -34,7 +34,10 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out
-          key: renderer-${{ inputs.platform }}-${{ matrix.candidate }}-${{ hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/install-flutter.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**', 'experiments/renderers/bridge/**', 'experiments/renderers/flutter/**', 'experiments/renderers/dart_core/**') }}
+          key: >-
+            renderer-${{ inputs.platform }}-${{ matrix.candidate }}-${{ matrix.candidate == 'a'
+            && hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**')
+            || hashFiles('crates/**', 'experiments/renderers/build.sh', 'experiments/renderers/install-flutter.sh', 'experiments/renderers/rust/**', 'experiments/renderers/bridge/**', 'experiments/renderers/flutter/**', 'experiments/renderers/dart_core/**') }}
       - if: steps.package.outputs.cache-hit != 'true' && matrix.candidate == 'a'
         run: |
           rustup toolchain install stable --profile minimal && rustup default stable
@@ -101,7 +104,7 @@ jobs:
   # Each candidate's scenarios on a machine of its own. The measurements of all three on one.
   installed:
     needs: build
-    if: always()
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
