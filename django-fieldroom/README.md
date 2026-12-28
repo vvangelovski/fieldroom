@@ -77,7 +77,17 @@ Don't go by a cookie there: these views have no CSRF protection. If your project
 `FIELDROOM_DEVELOPMENT_TOKENS = {"development-ana": "ana"}`. They only work with `DEBUG`, apps are told that nobody really signed in, and
 `manage.py check --deploy` refuses them. Whoever reaches the server and knows a name gets in, so only use made-up data.
 
-[The protocol](../protocol/README.md) says what is served. A person gets 250 records of a resource at most, and an error above that.
+[The protocol](../protocol/README.md) says what is served. A person gets 250 records of a resource at most, and an error above
+that. Records are counted, not the rows that a join makes of them, so a scope doesn't need `distinct()`.
+
+`get_queryset()` is checked with each request, and a mistake is an `ImproperlyConfigured`, which an app only sees as a 500:
+
+- It returns a queryset of exactly the resource's `model`. A proxy is another model: if the resource names one, so does the queryset.
+- It returns whole records, so no `values()`. Annotations, your own queryset classes and `select_related()` are fine.
+- It isn't a slice or a union, because an action has to find one record in it.
+
+Two things can't be checked. If you order by something that a record has several of, it's in the place of any one of them. And don't filter
+by a window function in a scope that also joins several rows to a record, since a record could be missing then. `Exists()` avoids the join.
 
 ## Test
 

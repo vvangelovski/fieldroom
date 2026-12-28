@@ -64,7 +64,7 @@ in the language that the project chose for the request.
 | `stale_revision` | Refreshes and asks the person to look again |
 | `unsupported_action_version` | Keeps the answers, fetches the manifest, and asks the person to go through the new form |
 | `invalid_answers` | Shows the messages and reopens the draft. The corrected one gets a new id. |
-| `too_many_records` | Only for snapshots: says so, and keeps showing the last complete one with its time |
+| `too_many_records` | Only for snapshots, with more than `limit` different records: says so, and keeps showing the last complete one with its time |
 
 There may be more codes later. For one it doesn't know, and for an answer without a code, an app goes by the status:
 

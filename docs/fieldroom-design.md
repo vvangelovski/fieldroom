@@ -114,7 +114,8 @@ class InspectionForm(forms.Form):
 
 class MyJobs(Resource):
     key = "jobs"
-    fields = ("id", "asset_label", "due_at", "status", "revision")
+    model = WorkOrder
+    fields = ("asset_label", "due_at", "status")
     list_display = ("asset_label", "due_at", "status")
 
     def get_queryset(self, request):
@@ -132,7 +133,7 @@ site.register(MyJobs)
 
 The dispatcher resolves the job through the scoped queryset inside a transaction, locks it, rechecks current authority and revision, validates the form, then invokes the action. The service checks business invariants and advances the revision. Every write path, including Backroom reassignment, must advance the same revision. Prove this with integration tests before enabling offline writes.
 
-Expose only declared fields. Describe a small subset of Django forms explicitly, starting with text, choice, boolean and date fields. Reject unsupported required fields during system checks. Custom widgets need a bundled renderer or a declared alternative. Do not serialize a Django widget tree.
+The id and the revision are always sent and never named in `fields` ([record 8](adr/0008-what-a-resource-has-to-say.md)). Expose only declared fields. Describe a small subset of Django forms explicitly, starting with text, choice, boolean and date fields. Reject unsupported required fields during system checks. Custom widgets need a bundled renderer or a declared alternative. Do not serialize a Django widget tree.
 
 ### Optional Backroom authoring path
 
