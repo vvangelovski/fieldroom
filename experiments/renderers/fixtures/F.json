@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "revision": "F",
+  "resource": "jobs",
+  "operation": "inspect",
+  "operation_version": 2,
+  "title": "Equipment inspection",
+  "fields": [
+    {
+      "key": "result",
+      "kind": "choice",
+      "label": "Result after the repair",
+      "required": true,
+      "options": [
+        {
+          "value": "pass",
+          "label": "Repaired"
+        },
+        {
+          "value": "repair",
+          "label": "Still needs repair"
+        }
+      ]
+    },
+    {
+      "key": "notes",
+      "kind": "text",
+      "label": "Notes",
+      "required": false,
+      "max_length": 1000
+    }
+  ]
+}

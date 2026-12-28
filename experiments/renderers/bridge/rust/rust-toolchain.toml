@@ -1,0 +1,11 @@
+[toolchain]
+# The build hook refuses a channel like "stable". It's the oldest Rust that fieldroom-core takes.
+channel = "1.97.0"
+profile = "minimal"
+targets = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "aarch64-linux-android",
+  "x86_64-linux-android",
+  "x86_64-unknown-linux-gnu",
+]

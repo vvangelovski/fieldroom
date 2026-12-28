@@ -1,0 +1,93 @@
+{
+ "platform": "android",
+ "candidate": "a",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 4.4
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 3684 was killed, process 4383 shows the same draft",
+   "seconds": 22.6
+  },
+  "R03": {
+   "result": "pass",
+   "observed": "Killed with a save waiting: kept 'Replace belt'. Killed at four other moments: kept [9, 9, 9, 9] of 9 characters more",
+   "seconds": 55.0
+  },
+  "R04": {
+   "result": "pass",
+   "observed": "The first read was late. Kept 'quick brown fox jumps' and the choice",
+   "seconds": 21.4
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 3.1 ms",
+   "seconds": 7.4
+  },
+  "R06": {
+   "result": "pass",
+   "observed": "Nothing crossed over in three rounds, on the screen or in the store",
+   "seconds": 16.5
+  },
+  "R07": {
+   "result": "pass",
+   "observed": "Not saved: the store failed: database is locked",
+   "seconds": 35.5
+  },
+  "R08": {
+   "result": "pass",
+   "observed": {
+    "package_sha256": "fc48a24c7e426c80ca858ccdc40ba88fe9e57d00d2ebe89e2da1ff7a35388c27",
+    "build": "Build 52279987219-a",
+    "process": "7208",
+    "label": "Technician notes d2bf24",
+    "request": {
+     "path": "/definition",
+     "bytes": 477,
+     "sha256": "6e1f3c34a7506cc9"
+    },
+    "refused": {
+     "E-duplicate": "Form C stays: the new form can't be used: two fields are called notes",
+     "E-malformed": "Form C stays: the new form can't be used: it isn't complete JSON",
+     "E-oversized": "Form C stays: the new form can't be used: it's larger than 65536 bytes"
+    }
+   },
+   "seconds": 25.9
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose. From the notes to closing: ['Notes', 'Check answers', 'Queue', 'Send queued']",
+   "seconds": 8.3
+  },
+  "R10": {
+   "result": "fail",
+   "why": "Failure: the keyboard's keys {'l', 'b', 'e', 't'} aren't in ['', 'back', 'switch input method']",
+   "seconds": 8.1
+  },
+  "R11": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the process",
+   "seconds": 61.9
+  },
+  "R12": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for  'Screen reaches'. On the screen: ['Conveyor 4, east hall', 'Open and close 100 times', 'Open and close 100 times', 'Time 100 saves', 'Time 100 saves', 'Probe limits', 'Probe limits', 'Running', 'Close inspection', 'Close inspection', 'Other job', 'Other job', 'Reload form', 'Reload form', 'Close tools', 'Close tools', 'Check observers', 'Check observers', 'Not checked', 'Form A, from the server', 'Build 52279987219-a']",
+   "seconds": 68.8
+  },
+  "R13": {
+   "result": "fail",
+   "why": "Failure: waited 180 s for the text",
+   "seconds": 194.7
+  },
+  "offline": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the process",
+   "seconds": 61.7
+  }
+ },
+ "measured": null,
+ "tree": null
+}

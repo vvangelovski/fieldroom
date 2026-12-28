@@ -1,0 +1,23 @@
+[package]
+name = "renderer-bridge"
+description = "Candidate B's bridge: fieldroom-core for Dart. Not a part of Fieldroom."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+fieldroom-core = { path = "../../../../crates/fieldroom-core" }
+flutter_rust_bridge = "=2.13.0"
+futures-channel = "0.3"
+renderer-experiment = { path = "../../rust" }
+serde_json = "1"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

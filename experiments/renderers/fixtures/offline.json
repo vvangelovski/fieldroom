@@ -1,0 +1,66 @@
+{
+ "about": "The offline command experiment. Each step runs a new process of the backend under test, so every step is also a restart. 'faults' are what the server does to the next submissions. 'state' is what the device says, 'effects' how often the server changed something.",
+ "command": {"id": "c-1", "account": "ana", "workspace": "main", "job": "demo-17", "expected_revision": 1, "answers": {"result": "repair", "notes": "Каиш 皮带"}},
+ "scenarios": [
+  {"name": "a queued command survives a restart, and is accepted once", "steps": [
+    {"run": ["queue"], "state": "queued", "effects": 0},
+    {"run": ["list"], "state": "queued", "effects": 0},
+    {"run": ["drain"], "state": "accepted", "effects": 1},
+    {"run": ["drain"], "state": "accepted", "effects": 1, "submissions": 1}]},
+  {"name": "queueing the same command twice is one command", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"run": ["queue"], "state": "queued", "count": 1}]},
+  {"name": "an id can't be used again for other answers, on the device", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"run": ["queue"], "change": {"answers": {"result": "pass", "notes": ""}}, "error": "id_reused", "state": "queued"}]},
+  {"name": "an id can't be used again for other answers, on the server", "steps": [
+    {"server": "submit"},
+    {"run": ["queue"], "change": {"answers": {"result": "pass", "notes": ""}}, "state": "queued"},
+    {"run": ["drain"], "state": "id_reused", "effects": 1},
+    {"run": ["drain"], "state": "id_reused", "effects": 1, "submissions": 1}]},
+  {"name": "a lost response is retried with the same id, and takes effect once", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"faults": ["lose_response"], "run": ["drain"], "state": "uncertain", "effects": 1},
+    {"run": ["drain"], "state": "accepted", "effects": 1, "submissions": 2}]},
+  {"name": "a request that never arrived is retried", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"faults": ["drop_request"], "run": ["drain"], "state": "uncertain", "effects": 0},
+    {"run": ["drain"], "state": "accepted", "effects": 1}]},
+  {"name": "a stale command stops, and isn't sent again", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"server": "advance"},
+    {"run": ["drain"], "state": "stale", "effects": 0, "submissions": 1},
+    {"run": ["drain"], "state": "stale", "effects": 0, "submissions": 1}]},
+  {"name": "a command without access stops, and isn't sent again", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"server": "revoke"},
+    {"run": ["drain"], "state": "revoked", "effects": 0, "submissions": 1},
+    {"run": ["drain"], "state": "revoked", "effects": 0, "submissions": 1}]},
+  {"name": "another account doesn't send it", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"run": ["drain"], "account": "boris", "state": "queued", "effects": 0, "submissions": 0},
+    {"run": ["drain"], "state": "accepted", "effects": 1}]},
+  {"name": "a missing receipt keeps a late command uncertain", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"faults": ["delay_request"], "run": ["drain"], "state": "uncertain", "effects": 0},
+    {"run": ["reconcile"], "state": "uncertain", "effects": 0},
+    {"server": "release"},
+    {"run": ["reconcile"], "state": "accepted", "effects": 1, "submissions": 1}]},
+  {"name": "a cancellation reaches the server before the late command does", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"faults": ["delay_request"], "run": ["drain"], "state": "uncertain", "effects": 0},
+    {"run": ["cancel"], "state": "cancelled", "effects": 0},
+    {"server": "release"},
+    {"run": ["drain"], "state": "cancelled", "effects": 0}]},
+  {"name": "a cancellation after the command took effect says accepted", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"faults": ["lose_response"], "run": ["drain"], "state": "uncertain", "effects": 1},
+    {"run": ["cancel"], "state": "accepted", "effects": 1}]},
+  {"name": "killed after the server accepted, before the device wrote it down", "steps": [
+    {"run": ["queue"], "state": "queued"},
+    {"faults": ["delay_response"], "run": ["drain"], "kill": "accepted", "effects": 1},
+    {"run": ["list"], "state": "uncertain"},
+    {"server": "release"},
+    {"run": ["reconcile"], "state": "accepted", "effects": 1, "submissions": 1}]}
+ ]
+}
