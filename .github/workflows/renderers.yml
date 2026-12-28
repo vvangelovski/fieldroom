@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-3cuotu]
-    paths: ["experiments/renderers/**", "!**/*.md", "!experiments/renderers/tests/build_times.py", ".github/workflows/renderers.yml", ".github/workflows/renderers-platform.yml"]
+    paths: ["experiments/renderers/**", "!**/*.md", "!experiments/renderers/tests/build_times.py", ".github/workflows/renderers.yml", ".github/workflows/renderers-android.yml"]
 permissions:
   contents: read
   actions: read # To hand the packages from one job to the next.
@@ -41,11 +41,60 @@ jobs:
           cmp "$RUNNER_TEMP/offline-rust.json" "$RUNNER_TEMP/offline-dart.json"
           cat "$RUNNER_TEMP/offline-rust.json"
 
-  platform:
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [macos, android]
-    uses: ./.github/workflows/renderers-platform.yml
-    with:
-      platform: ${{ matrix.platform }}
+  android:
+    uses: ./.github/workflows/renderers-android.yml
+
+  # On one machine and in turn. GitHub gives up on a job that no Mac takes in 15 minutes, and one gets a Mac sooner than seven.
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 150
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out
+          key: renderer-macos-all-${{ hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/*.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**', 'experiments/renderers/bridge/**', 'experiments/renderers/flutter/**', 'experiments/renderers/dart_core/**') }}
+      - name: Build all three
+        if: steps.packages.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          ../../scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
+          ./install-flutter.sh "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/nsh/nsh/bin:$RUNNER_TEMP/flutter/bin:$PATH"
+          (cd bridge/rust && rustup toolchain install)
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          pack() { tar -cf "$GITHUB_WORKSPACE/out/$1.tar" -C "$(dirname "$2")" "$(basename "$2")"; }
+          pack a "$(./build.sh a macos "$GITHUB_RUN_ID-a" | tail -1)"
+          pack b "$(env -u CARGO_TARGET_DIR ./build.sh b macos "$GITHUB_RUN_ID-b" | tail -1)"
+          pack c "$(./build.sh c macos "$GITHUB_RUN_ID-c" | tail -1)"
+          python3 tests/contents.py "$GITHUB_WORKSPACE"/out/*
+      - if: steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out
+          key: ${{ steps.packages.outputs.cache-primary-key }}
+      - name: Use the installed apps
+        run: |
+          for package in "$GITHUB_WORKSPACE"/out/*.tar; do sudo tar -xf "$package" -C /Applications; done
+          sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          failed=0
+          try() { python3 tests/installed.py macos "$@" || failed=1; }
+          for what in scenarios measure; do
+            only=$([ $what = measure ] && echo measure || echo R01 R02 R03 R04 R04-long R05 R06 R07 R08 R09 R10 R11 R12 R13 offline)
+            try a "/Applications/Renderer A.app" results/$what $only
+            try b /Applications/renderer_b.app results/$what $only
+            try c /Applications/renderer_c.app results/$what $only
+          done
+          exit $failed
+      - if: always()
+        run: python3 tests/show.py results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results-macos
+          path: experiments/renderers/results

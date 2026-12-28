@@ -197,11 +197,22 @@ class Android(Device):
             self.key("delete")
         self.notes_are("")
         if set(hits) != set("vgy"):
-            raise Failure(f"these aren't the rows of a US keyboard: {hits}")
+            raise Failure(f"these aren't the rows of a US keyboard that starts at {self.keyboard_top()}: {hits}")
         return width, [sum(hits[letter]) // len(hits[letter]) for letter in "ygv"]
+
+    def _unplug_keyboard(self):
+        """
+        The emulator always has a hardware keyboard, also with hw.keyboard=no, and then Android shows
+        only the toolbar of the one on the screen. Without its device file, Android sees it unplugged.
+        """
+        for file in shell("ls", "/dev/input").split():
+            if re.search(r"\bKEY_Q\b", shell("getevent", "-lp", f"/dev/input/{file}")):
+                shell("rm", f"/dev/input/{file}")
+        wait(lambda: f"a phone without keys, not {shell('am', 'get-config')}", lambda: "nokeys" in shell("am", "get-config"), 10)
 
     def touch(self, text, saved, picture):
         seen = {}
+        self._unplug_keyboard()
         try:
             self.press(self.see_notes())
             wait("the software keyboard", self.keyboard, 30)
