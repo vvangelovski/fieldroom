@@ -151,7 +151,7 @@ fn save_until_killed() {
         return;
     };
     let store = DraftStore::open(path);
-    for number in 1.. {
+    for number in 1..=u64::MAX {
         save(&store, "17", json!(number)).unwrap();
         println!("saved {number}");
     }
