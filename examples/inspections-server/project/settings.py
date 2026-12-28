@@ -6,7 +6,8 @@ from pathlib import Path
 BASE_DIR = Path(__file__).parent.parent
 SECRET_KEY = "only-for-development"  # noqa: S105
 DEBUG = True
-ALLOWED_HOSTS = ["*"]
+# The last is this machine, as the Android emulator sees it.
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "10.0.2.2"]
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -52,3 +53,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 STATIC_URL = "static/"
 TIME_ZONE = "UTC"
 USE_TZ = True
+
+# Whoever knows these names is let in, so they only work with DEBUG and are only for made-up data.
+FIELDROOM_SITE = "fieldroom.development.DevelopmentSite"
+FIELDROOM_DEVELOPMENT_TOKENS = {"development-ana": "ana", "development-boris": "boris"}

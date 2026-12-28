@@ -1,10 +1,34 @@
 """Describes resources and forms for apps, so that they can draw them without knowing the project."""
 
+import hashlib
+import json
+
 from django import forms
 from django.forms.utils import pretty_name
 from django.utils.text import capfirst
 
+from . import protocol
 from .fields import form_kind, model_kind
+
+
+def build_manifest(site, request):
+    """All that an app has to know before it shows anything, for the user of this request."""
+    found = {
+        "protocol": protocol.VERSION,
+        **describe_account(site, request),
+        "development": site.development,
+        "resources": [describe_resource(resource) for resource in site.resources],
+    }
+    text = json.dumps(found, sort_keys=True)
+    return found | {"revision": hashlib.sha256(text.encode()).hexdigest()[:16]}
+
+
+def describe_account(site, request):
+    """Whose data it is. An app stores nothing without it."""
+    return {
+        "workspace": site.get_workspace(request),
+        "account": {"id": str(request.user.pk), "label": request.user.get_username()},
+    }
 
 
 def describe_resource(resource):

@@ -7,7 +7,7 @@ The dispatcher sees the result in Django. If the job was given to somebody else 
 technician is told.
 
 **That's the goal, not what's here.** Fieldroom is at milestone 0, a test of whether the architecture can work. The Django package
-only checks declarations so far, nothing talks to a server, and nothing is published. Don't use it with real data.
+serves records but takes no answers yet, no app talks to a server, and nothing is published. Don't use it with real data.
 
 ## What's here
 
@@ -15,7 +15,7 @@ only checks declarations so far, nothing talks to a server, and nothing is publi
 - `fieldroom-nsh` offers that to screens written in TSX for [Native Shell](https://github.com/longbridge/nsh).
 - An [example app](examples/inspections) with one form. Its draft is still there after the app is killed.
 - [`django-fieldroom`](django-fieldroom), where a Django project declares what an app may show, and an [example project](examples/inspections-server).
-- [The protocol](protocol/README.md) between the two, as examples. Nothing speaks it yet.
+- [The protocol](protocol/README.md) between the two, as examples. No app speaks it yet.
 - [What was tested, and on what](docs/milestones/0-nsh-feasibility.md).
 
 ## Read more

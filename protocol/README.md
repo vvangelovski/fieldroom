@@ -3,7 +3,7 @@
 What a server with `django-fieldroom` and a native app say to each other. The files in [`v1`](v1) are part of it: the server's tests
 read them, and so must the tests of whatever client is chosen. **None is chosen yet, so today only Python reads them.**
 
-It isn't frozen. That happens with the first release.
+The server answers the first two requests below, and not yet the others. It isn't frozen. That happens with the first release.
 
 ## Requests
 
