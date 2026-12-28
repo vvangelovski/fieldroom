@@ -21,7 +21,8 @@ package yet, nothing talks to a server, and nothing is published. Don't use it w
 - [The design](docs/fieldroom-design.md), and [our review of it](docs/design-review.md) against what NSH, Backroom and Frontroom can do
 - [Roadmap](ROADMAP.md)
 - [Decisions](docs/adr/README.md)
-- [Working on Fieldroom](AGENTS.md), with the commands to build and test it
+- [Working on Fieldroom](AGENTS.md), with the rules
+- [Building and testing on your machine](docs/local-verification.md)
 
 ## Licence
 
