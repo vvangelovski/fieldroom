@@ -206,7 +206,7 @@ def report(run, target, artifacts, candidates, facts):
     lines += ["## Measured", "", "Median (range, samples).", "", head]
     lines += [table(f"{row['metric']}, {row['unit']}", lambda one, row=row: cell(row["values"][one])) for row in rows]
     lines += [
-        table("Main executable, MB", lambda one: f"{artifacts[one]['executable_bytes'] / MB:.1f}" if one in artifacts and artifacts[one]["executable_bytes"] else "–"),
+        table("Main executable, MB", lambda one: f"{artifacts[one]['executable_bytes'] / MB:.2f}" if one in artifacts and artifacts[one]["executable_bytes"] else "–"),
         table("The app, MB" if target != "android" else "The package, MB", lambda one: f"{artifacts[one]['installed_bytes'] / MB:.1f}" if one in artifacts else "–"),
         table("Built for", lambda one: " and ".join(artifacts[one]["architectures"]) if one in artifacts else "–"), "",
         "## How", "",
@@ -219,7 +219,9 @@ def report(run, target, artifacts, candidates, facts):
         *sorted({f"- Idle memory is {raw['memory_metric']}. Peak memory is another count, {raw['peak_metric']}, after 100 saves and "
                  "100 times opening and closing. Don't subtract one from the other."
                  for file in (run.folder / "trials").glob("*.json") if "memory_metric" in (raw := json.loads(file.read_text()))}),
-        f"- Idle processor time is over {IDLE} s, with the form open and an accessibility client connected.",
+        f"- Idle processor time is over {IDLE} s, with the form open and an accessibility client connected. "
+        "Linux and Android count in steps of 10 ms, so 0 means less than 0.1 %.",
+        "- Flutter's main executable only starts the app. Its code and engine are in libraries beside it, so compare the whole app.",
         "- Builds are of a copy of this checkout, by the experiment's `build_times.py`. The downloads of Cargo, Pub and Gradle are kept, and "
         "a clean build starts without outputs of its own.", "",
         "## Limits", "",
@@ -237,7 +239,7 @@ def report(run, target, artifacts, candidates, facts):
             limits.append(f"At the {when} the Mac was {'in low power mode' if state['on_mains'] else 'on its battery'}")
     limits += run.notes
     lines += [*(f"- {limit}" for limit in limits)] or ["- None that the run noticed"]
-    lines += ["", f"Every sample is in `trials/` and `builds/`, together in `compare.json`. The steps are in `summary.md`."]
+    lines += ["", "Every sample is in `trials/` and `builds/`, together in `compare.json`. The steps are in `summary.md`."]
     (run.folder / "compare.md").write_text("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines) + "\n")
 

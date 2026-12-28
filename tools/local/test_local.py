@@ -15,6 +15,7 @@ from unittest import mock
 import apps
 import checks
 import compare
+import doctor
 import drive
 import targets
 from doctor import Doctor
@@ -242,15 +243,31 @@ class Comparison(Case):
         self.assertEqual(drive.cpu_from_stat("12 (a (b) c) S 1 2 3 4 5 6 7 8 9 10 30 12 0 0"), 420_000_000)
 
 
+@unittest.skipUnless(targets.HOST == "macos", "macOS only")
+class AskingMacOS(unittest.TestCase):
+    def test_what_this_very_process_uses(self):
+        made = doctor.compiled()
+        self.assertIsNotNone(made, "macos.swift doesn't compile")
+        said = json.loads(subprocess.check_output([made, "process", str(os.getpid())]))
+        self.assertGreater(said["peak"], 1_000_000)
+        self.assertGreaterEqual(said["peak"], said["memory"] // 2)
+        # In nanoseconds: Python counts the same, and starting it took some of it.
+        self.assertLess(abs(said["cpu_ns"] / 1e9 - time.process_time()), 0.5)
+
+    def test_the_session_is_told(self):
+        said = json.loads(subprocess.check_output([doctor.compiled(), "session"]))
+        self.assertEqual(set(said), {"accessibility", "screen_recording", "screen", "keyboard"})
+
+
 class Prerequisites(unittest.TestCase):
     def test_each_is_named_with_what_to_do(self):
-        doctor = Doctor()
+        asked = Doctor()
         with mock.patch("doctor.ask", return_value=None), mock.patch("targets.android_sdk", return_value=None):
             for target in targets.PLATFORMS:
                 for candidate in targets.INPUTS:
                     if target == "macos":
                         continue
-                    missing = doctor.missing(target, candidate, installed=True)
+                    missing = asked.missing(target, candidate, installed=True)
                     self.assertTrue(missing, (target, candidate))
                     self.assertTrue(all(isinstance(problem, str) for problem in missing))
 
