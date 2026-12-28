@@ -1,0 +1,15 @@
+name: renderer_bridge
+description: Candidate B's way from Dart to the unchanged fieldroom-core. No Flutter.
+publish_to: none
+version: 0.0.0
+environment:
+  sdk: ^3.14.0
+dependencies:
+  # These two, the crate in rust/Cargo.toml and the generator have to be the same version.
+  flutter_rust_bridge: 2.13.0
+  flutter_rust_bridge_hooks: 2.13.0
+  renderer_api:
+    path: ../flutter/api
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0

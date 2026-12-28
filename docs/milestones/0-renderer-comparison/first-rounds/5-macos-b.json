@@ -1,0 +1,106 @@
+{
+ "platform": "macos",
+ "candidate": "b",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 2.4
+  },
+  "R02": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for the notes to be 'Replace belt', not ''",
+   "seconds": 27.8
+  },
+  "R03": {
+   "result": "fail",
+   "why": "Failure: neither the older nor the newer text: ''",
+   "seconds": 8.2
+  },
+  "R04": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for the notes to be 'quick brown fox jumps', not ''",
+   "seconds": 31.2
+  },
+  "R04-long": {
+   "result": "fail",
+   "why": "Failure: “Save again” doesn't help once the lock is gone: ['Can’t read the draft: the store failed: database is locked']",
+   "seconds": 22.3
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 20.2 ms",
+   "seconds": 10.5
+  },
+  "R06": {
+   "result": "pass",
+   "observed": "Nothing crossed over in three rounds, on the screen or in the store",
+   "seconds": 15.4
+  },
+  "R07": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for the notes to be 'Replace belt now', not ''",
+   "seconds": 50.3
+  },
+  "R08": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for the notes to be 'Replace belt', not ''",
+   "seconds": 29.1
+  },
+  "R09": {
+   "result": "fail",
+   "why": "Failure: Tab never got there, only to ['renderer_b', 'renderer_b', None, 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', None, 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b', 'renderer_b']",
+   "seconds": 7.9
+  },
+  "R10": {
+   "result": "untested",
+   "why": "only on Android",
+   "seconds": 0.0
+  },
+  "R11": {
+   "result": "fail",
+   "why": "Failure: with text in it, the notes are called ''",
+   "seconds": 12.8
+  },
+  "R12": {
+   "result": "gap",
+   "why": "Screen reaches http: allowed, file: allowed, store: allowed. The server saw the request",
+   "seconds": 7.1
+  },
+  "R13": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Saved on device'. On the screen: ['renderer_b', 'renderer_b', 'Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Pass', 'Needs repair', 'Notes', 'Not started', 'Check answers', 'Queue', 'Send queued', 'Close inspection', 'Other job', 'Reload form', 'Check observers', 'Test tools', 'Form A, from the server', 'Not checked', 'Build 52289555935-b', 'renderer_b']",
+   "seconds": 23.7
+  },
+  "offline": {
+   "result": "pass",
+   "observed": "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server",
+   "seconds": 9.9
+  }
+ },
+ "measured": null,
+ "tree": [
+  "AXWindow AXStandardWindow: 'renderer_b'",
+  "AXGroup: 'renderer_b'",
+  "AXGroup AXLandmarkBanner: 'Conveyor 4, east hall'",
+  "AXStaticText: 'Equipment inspection'",
+  "AXGroup: 'Result'",
+  "AXRadioButton: 'Pass'",
+  "AXRadioButton: 'Needs repair' checked",
+  "AXGroup: 'Notes'",
+  "AXTextField: '' = 'Replace belt'",
+  "AXStaticText: 'Saved on device'",
+  "AXButton: 'Check answers'",
+  "AXButton: 'Queue'",
+  "AXButton: 'Send queued'",
+  "AXButton: 'Close inspection'",
+  "AXButton: 'Other job'",
+  "AXButton: 'Reload form'",
+  "AXButton: 'Check observers'",
+  "AXButton: 'Test tools'",
+  "AXStaticText: 'Form A, from the server'",
+  "AXStaticText: 'Not checked'",
+  "AXStaticText: 'Build 52289555935-b'",
+  "AXStaticText: 'renderer_b'"
+ ]
+}

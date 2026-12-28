@@ -1,0 +1,78 @@
+{
+ "platform": "macos",
+ "candidate": "c",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 3.8
+  },
+  "R02": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.7
+  },
+  "R03": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.4
+  },
+  "R04": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.6
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 20.3 ms",
+   "seconds": 10.6
+  },
+  "R06": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.6
+  },
+  "R07": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.3
+  },
+  "R08": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.1
+  },
+  "R09": {
+   "result": "fail",
+   "why": "Failure: Tab never got there, only to ['renderer_c', 'renderer_c', None, 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', None, 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 8.0
+  },
+  "R10": {
+   "result": "untested",
+   "why": "only on Android",
+   "seconds": 0.0
+  },
+  "R11": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.3
+  },
+  "R12": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.0
+  },
+  "R13": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Saved on device'. On the screen: ['renderer_c', 'renderer_c', 'Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Pass', 'Needs repair', 'Not started', 'Check answers', 'Queue', 'Send queued', 'Close inspection', 'Other job', 'Reload form', 'Check observers', 'Test tools', 'Form A, from the server', 'Not checked', 'Build 52279987219-c', 'renderer_c']",
+   "seconds": 23.8
+  },
+  "offline": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 12.4
+  }
+ },
+ "measured": null,
+ "tree": null
+}

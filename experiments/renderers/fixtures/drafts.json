@@ -1,0 +1,37 @@
+{
+ "about": "Answers that a store has to give back as they were, in the order of the saves. Every backend's contract test uses them.",
+ "round_trips": [
+  {
+   "result": "repair",
+   "notes": "Каиш 皮带 \"loose\"\n"
+  },
+  {
+   "result": null,
+   "notes": ""
+  },
+  {},
+  {
+   "notes": "👩‍🔧 é é \u0000 tab\t"
+  },
+  {
+   "nested": {
+    "list": [
+     1,
+     2.5,
+     -3,
+     true,
+     false,
+     null,
+     "x"
+    ]
+   },
+   "large": 9007199254740993
+  },
+  "not an object",
+  [
+   1,
+   2,
+   3
+  ]
+ ]
+}

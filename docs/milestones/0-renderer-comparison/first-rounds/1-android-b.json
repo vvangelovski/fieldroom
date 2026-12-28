@@ -1,0 +1,97 @@
+{
+ "platform": "android",
+ "candidate": "b",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 25.0
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 5248 was killed, process 5963 shows the same draft",
+   "seconds": 34.3
+  },
+  "R03": {
+   "result": "pass",
+   "observed": "Killed with a save waiting: kept 'Replace belt'. Killed at four other moments: kept [9, 9, 9, 9] of 9 characters more",
+   "seconds": 98.5
+  },
+  "R04": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for  'Saved on device'. On the screen: ['Conveyor 4, east hall', 'Equipment inspection', 'Result', 'Pass', 'Needs repair', 'Draft, not saved yet', 'Save again', 'Check answers', 'Queue', 'Send queued', 'Close inspection', 'Other job', 'Reload form', 'Check observers', 'Test tools', 'Form A, from this device', 'Not checked', 'Build 52272325031-b']",
+   "seconds": 96.3
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 128.7 ms",
+   "seconds": 47.7
+  },
+  "R06": {
+   "result": "pass",
+   "observed": "Nothing crossed over in three rounds, on the screen or in the store",
+   "seconds": 87.9
+  },
+  "R07": {
+   "result": "pass",
+   "observed": "Not saved: the store failed: database is locked",
+   "seconds": 57.3
+  },
+  "R08": {
+   "result": "fail",
+   "why": "Failure: the notes' name: '', not 'Technician notes 626168'",
+   "seconds": 26.4
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose. From the notes to closing: ['', 'Check answers', 'Queue', 'Send queued']",
+   "seconds": 36.8
+  },
+  "R10": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the notes",
+   "seconds": 78.0
+  },
+  "R11": {
+   "result": "fail",
+   "why": "Failure: with text in it, the notes are called ''",
+   "seconds": 52.2
+  },
+  "R12": {
+   "result": "gap",
+   "why": "Screen reaches http: allowed, file: allowed, store: allowed. The server saw the request",
+   "seconds": 24.0
+  },
+  "R13": {
+   "result": "pass",
+   "observed": "Typed 1,005 ASCII characters, 1,000 were kept. This driver can't enter other characters",
+   "seconds": 22.5
+  },
+  "offline": {
+   "result": "pass",
+   "observed": "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server",
+   "seconds": 42.9
+  }
+ },
+ "measured": null,
+ "tree": [
+  "android.view.View: 'Conveyor 4, east hall'",
+  "android.view.View: 'Equipment inspection'",
+  "android.view.View: 'Result'",
+  "android.widget.RadioButton: 'Pass'",
+  "android.widget.RadioButton: 'Needs repair' checked",
+  "android.widget.EditText: '' = 'Replace belt'",
+  "android.view.View: 'Saved on device'",
+  "android.widget.Button: 'Check answers'",
+  "android.widget.Button: 'Queue'",
+  "android.widget.Button: 'Send queued'",
+  "android.widget.Button: 'Close inspection'",
+  "android.widget.Button: 'Other job'",
+  "android.widget.Button: 'Reload form'",
+  "android.widget.Button: 'Check observers'",
+  "android.widget.Button: 'Test tools'",
+  "android.view.View: 'Form A, from the server'",
+  "android.view.View: 'Not checked'",
+  "android.view.View: 'Build 52272325031-b'"
+ ]
+}

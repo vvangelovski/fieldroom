@@ -1,0 +1,78 @@
+{
+ "platform": "macos",
+ "candidate": "c",
+ "scenarios": {
+  "R01": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 21.1
+  },
+  "R02": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.5
+  },
+  "R03": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.3
+  },
+  "R04": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.5
+  },
+  "R05": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.4
+  },
+  "R06": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.4
+  },
+  "R07": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.4
+  },
+  "R08": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.3
+  },
+  "R09": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.4
+  },
+  "R10": {
+   "result": "untested",
+   "why": "only on Android",
+   "seconds": 0.0
+  },
+  "R11": {
+   "result": "fail",
+   "why": "Failure: waited 10 s for the focus in the notes",
+   "seconds": 11.7
+  },
+  "R12": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.4
+  },
+  "R13": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.4
+  },
+  "offline": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for  'Not started'. On the screen: ['renderer_c', 'renderer_c', 'renderer_c']",
+   "seconds": 20.4
+  }
+ },
+ "measured": null,
+ "tree": null
+}
