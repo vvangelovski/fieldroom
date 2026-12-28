@@ -19,6 +19,7 @@ IMAGE = f"system-images;{IMAGE_API};google_apis;{ABI}"
 SDK_PARTS = {"platforms/android-36": "platforms;android-36", "build-tools/35.0.1": "build-tools;35.0.1"}
 EMULATOR_PARTS = {"platform-tools/adb": "platform-tools", "emulator/emulator": "emulator",
                   f"system-images/{IMAGE_API}/google_apis/{ABI}": IMAGE}
+NDK = "28.2.13676358"  # What the pinned Flutter builds with. NSH takes the one there is.
 SPACE = 20  # GB. The first builds of all four apps took about that.
 
 
@@ -176,7 +177,7 @@ class Doctor:
         sdk = targets.android_sdk()
         gone = [name for path, name in parts.items() if sdk and not (sdk / path).exists()]
         names = " ".join(f'"{name}"' for name in gone)
-        return f"parts of the Android SDK are missing: `sdkmanager {names}`" if gone else None
+        return f"parts of the Android SDK are missing: `sdkmanager --sdk_root={sdk} {names}`" if gone else None
 
     def sdk_parts(self):
         return self._parts(SDK_PARTS)
@@ -185,7 +186,7 @@ class Doctor:
         sdk = targets.android_sdk()
         known = any(os.environ.get(name) for name in ("ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "ANDROID_NDK"))
         return None if known or sdk and any((sdk / "ndk").glob("*")) else (
-            "the Android NDK is missing: `sdkmanager --list | grep ndk`, then `sdkmanager \"ndk;<version>\"`")
+            f"the Android NDK is missing: `sdkmanager --sdk_root={sdk or '<the SDK>'} \"ndk;{NDK}\"`")
 
     def java(self):
         said = re.search(r'version "(\d+)', ask("java", "-version") or "")
