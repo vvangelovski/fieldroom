@@ -18,6 +18,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from socketserver import TCPServer
 
 import django
 from django.conf import settings
@@ -146,7 +147,15 @@ def main(port="8766"):
         def log_message(self, *args):
             """Addresses have codes in them, so they aren't written down."""
 
-    server = ThreadedWSGIServer(("127.0.0.1", int(port)), Quiet)
+    class Here(ThreadedWSGIServer):
+        def server_bind(self):
+            """Python would ask for this machine's name. On a Mac that goes out to the local network, takes seconds,
+            and brings up a question about it in front of everything."""
+            TCPServer.server_bind(self)
+            self.server_name, self.server_port = "localhost", self.server_address[1]
+            self.setup_environ()
+
+    server = Here(("127.0.0.1", int(port)), Quiet)
     server.daemon_threads = True
     server.set_app(get_wsgi_application())
     print(json.dumps({"port": server.server_port}), flush=True)
