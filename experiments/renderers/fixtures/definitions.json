@@ -1,0 +1,140 @@
+{
+ "about": "What every loader must say about each fixture. E-oversized is made by the server and by the tests: B with a title of 70,000 characters.",
+ "limits": {
+  "bytes": 65536,
+  "fields": 50,
+  "options": 50
+ },
+ "fixtures": {
+  "A": {
+   "ok": true,
+   "unsupported": []
+  },
+  "B": {
+   "ok": true,
+   "unsupported": []
+  },
+  "C": {
+   "ok": true,
+   "unsupported": [
+    "signature"
+   ]
+  },
+  "D": {
+   "ok": true,
+   "unsupported": []
+  },
+  "E-duplicate": {
+   "ok": false,
+   "error": "duplicate_key"
+  },
+  "E-malformed": {
+   "ok": false,
+   "error": "not_json"
+  },
+  "E-oversized": {
+   "ok": false,
+   "error": "too_large"
+  },
+  "F": {
+   "ok": true,
+   "unsupported": []
+  }
+ },
+ "invalid": [
+  {
+   "why": "a format this app doesn't know",
+   "change": {
+    "format": 2
+   },
+   "error": "unknown_format"
+  },
+  {
+   "why": "no operation version",
+   "change": {
+    "operation_version": null
+   },
+   "error": "invalid"
+  },
+  {
+   "why": "a version that isn't a whole number",
+   "change": {
+    "operation_version": 1.5
+   },
+   "error": "invalid"
+  },
+  {
+   "why": "no fields",
+   "change": {
+    "fields": null
+   },
+   "error": "invalid"
+  },
+  {
+   "why": "a choice without options",
+   "change": {
+    "fields": [
+     {
+      "key": "a",
+      "kind": "choice",
+      "label": "A",
+      "required": true
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "why": "the same option twice",
+   "change": {
+    "fields": [
+     {
+      "key": "a",
+      "kind": "choice",
+      "label": "A",
+      "required": true,
+      "options": [
+       {
+        "value": "x",
+        "label": "X"
+       },
+       {
+        "value": "x",
+        "label": "Y"
+       }
+      ]
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "why": "a field without a label",
+   "change": {
+    "fields": [
+     {
+      "key": "a",
+      "kind": "text",
+      "required": true,
+      "max_length": 10
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "why": "a text without a limit",
+   "change": {
+    "fields": [
+     {
+      "key": "a",
+      "kind": "text",
+      "label": "A",
+      "required": true
+     }
+    ]
+   },
+   "error": "invalid"
+  }
+ ]
+}

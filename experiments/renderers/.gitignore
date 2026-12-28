@@ -1,0 +1,9 @@
+.dart_tool/
+build/
+target/
+.nsh/
+results/
+# Made by Flutter's tools for each checkout.
+.flutter-plugins-dependencies
+*.iml
+.idea/
