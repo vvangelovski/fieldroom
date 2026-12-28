@@ -263,9 +263,9 @@ jobs:
         with:
           name: android
           path: pictures
-      # After the tests here, because they build an app of their own on the emulator. Only once they did: half a cache
-      # would be a hit from then on, and nothing would ever complete it.
-      - if: ${{ !cancelled() && steps.screens.outcome == 'success' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+      # After the tests here, because they build an app of their own on the emulator. Only once they ended,
+      # passed or not: half a cache would be a hit from then on, and nothing would ever complete it.
+      - if: ${{ !cancelled() && steps.screens.outcome != 'skipped' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
