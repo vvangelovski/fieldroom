@@ -16,6 +16,18 @@ For people and coding agents alike. [The design](docs/fieldroom-design.md) is th
 7. **A departure from the design gets a [decision record](docs/adr/README.md)** in the same pull request.
 8. A new dependency needs a reason in the pull request. So does each unsafe block, which the lints refuse now.
 
+## The client
+
+Rust + NSH is [the maintained client](docs/adr/0007-keep-nsh-and-the-rust-core.md). Build, debug and verify affected targets locally before an authorized
+push. Use CI for independent verification and for platforms you don't have. Report skipped checks, and keep the acceptance criteria as they are.
+
+- Features of the client go into `examples/inspections` and the crates. `experiments/renderers/nsh` is only the harness for scenarios and measurements.
+- Don't run the archived Flutter comparison on ordinary changes. `make` refuses it without `ARCHIVED=1`, and [the archive](experiments/renderers/archive/README.md) stays as it is.
+- Keep Rust independent of the renderer. `crates/fieldroom-core/tests/boundary.rs` checks what it depends on.
+- A change to what we say about a platform needs evidence that somebody else can reproduce. An emulator isn't a phone, and an accessibility
+  tree read by a test isn't a person with a screen reader.
+- Until [both platform gates](docs/milestones/1-platform-gates.md) passed, no broad work on the client's features.
+
 ## Layout
 
 | Path | What |
@@ -26,6 +38,8 @@ For people and coding agents alike. [The design](docs/fieldroom-design.md) is th
 | `django-fieldroom` | The Django package, imported as `fieldroom`, and its tests |
 | `protocol` | What goes over the wire, with the examples that tests of every client and the server read |
 | `examples/inspections-server` | The Django project that the tests use |
+| `experiments/platform` | The two proofs: secrets, and signing in with the browser |
+| `experiments/renderers` | The closed study. A is maintained as a harness, B and C are archived |
 | `tools/local`, `Makefile` | Builds, tests and compares the apps on your machine |
 | `docs/adr`, `docs/milestones` | Decisions, and what was shown on which platform |
 
@@ -55,7 +69,7 @@ Start with [the local workflow](docs/local-verification.md). `make doctor` says 
 
 - While you work, run the smallest checks that exercise your change. Before an authorized push, run `make verify`: it builds and tests every
   affected target that this machine has. For a change to an app, install and use the actual build (`make test-installed`).
-- For a claim about feasibility or performance, run the comparison on one machine (`make compare`).
+- For a claim about feasibility or performance, measure on one machine (`make benchmark`), and say that it was one client.
 - Fix what fails here before you push, and run the affected checks again. Don't push intermediate changes just to start CI. It's for
   independent verification, the platforms you don't have, and regressions. Keep its required checks as they are.
 - Say what couldn't be checked, and which job covers it. Skipped, blocked and not run are never a pass. Report what still fails.

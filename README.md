@@ -9,6 +9,9 @@ technician is told.
 **That's the goal, not what's here.** Fieldroom is at milestone 0, a test of whether the architecture can work. The Django package
 serves records and takes answers, but no app talks to it yet, and nothing is published. Don't use it with real data.
 
+The client is chosen: [NSH with a core in Rust](docs/adr/0007-keep-nsh-and-the-rust-core.md), after [a comparison with two in Flutter](docs/milestones/0-renderer-comparison.md).
+Whether it can keep secrets and sign people in on macOS and Android is [being shown now](docs/milestones/1-platform-gates.md). Before that, the client gets no new features.
+
 ## What's here
 
 - `fieldroom-core`, in Rust, keeps drafts in SQLite and tells screens when they change.

@@ -12,6 +12,14 @@ ways we already know about.
 Rust called from a bundled screen, SQLite, a restart that restores the draft, a clean unsubscribe, keyboard and
 labels, on macOS and Android. [What was shown so far](docs/milestones/0-nsh-feasibility.md).
 
+The client is [NSH with the Rust core](docs/adr/0007-keep-nsh-and-the-rust-core.md). The Flutter clients of the study are archived.
+
+## Now too: can the client keep a secret and sign somebody in?
+
+*Exit test: on macOS and Android, an installed app keeps a secret in the system's own store, and signs in through the system's browser.*
+
+[Where that stands](docs/milestones/1-platform-gates.md). The work on the Django side doesn't wait for it. The client's part of milestone 1, which is steps 5 to 7, does.
+
 ## 1. Online
 
 *Exit test: a plain Django project serves jobs and validates inspections. The same screens work on both targets.*
@@ -68,7 +76,7 @@ This tells whether the core is general or only fits inspections. The Frontroom a
 
 *Exit test: a review of data retention, device policy, recovery of migrations, packaging and the support matrix.*
 
-- Sign-in with the system's browser and PKCE, with tokens in the platform's credential store.
+- Sign-in with a real identity provider, on what [the two proofs](docs/milestones/1-platform-gates.md) showed. Signed apps, and the credential store that only those get on macOS.
 - An offline access window that a wrong clock can't extend. Backups and encryption on each platform.
 - An upgrade of the app with unsent work in the queue, from every released version.
 - Measurements on a cheap phone: time to start, to save, to synchronize 250 jobs, and the battery.

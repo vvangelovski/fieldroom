@@ -1,5 +1,5 @@
-# Android's half of renderers.yml: the three packages, then the installed apps.
-name: Renderer experiment on Android
+# Android's half of renderers.yml: the packages of the NSH client, then the installed app.
+name: NSH scenarios on Android
 on:
   workflow_call:
 permissions:
@@ -16,11 +16,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        candidate: [a, b, c]
+        candidate: [a]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      CARGO_TARGET_DIR: ${{ matrix.candidate == 'a' && format('{0}/target', github.workspace) || '' }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,36 +30,19 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out
-          key: >-
-            renderer-android-${{ matrix.candidate }}-${{ matrix.candidate == 'a'
-            && hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**')
-            || hashFiles('crates/**', 'experiments/renderers/build.sh', 'experiments/renderers/install-flutter.sh', 'experiments/renderers/rust/**', 'experiments/renderers/bridge/**', 'experiments/renderers/flutter/**', 'experiments/renderers/dart_core/**') }}
-      - if: steps.package.outputs.cache-hit != 'true' && matrix.candidate == 'a'
+          key: renderer-android-a-${{ hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**') }}
+      - if: steps.package.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install stable --profile minimal && rustup default stable
           rustup target add x86_64-linux-android aarch64-linux-android
           ../../scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
           echo "$RUNNER_TEMP/nsh/nsh/bin" >> "$GITHUB_PATH"
-      - if: steps.package.outputs.cache-hit != 'true' && matrix.candidate != 'a'
-        run: |
-          ./install-flutter.sh "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      # The toolchain file of the bridge says which Rust.
-      - if: steps.package.outputs.cache-hit != 'true' && matrix.candidate == 'b'
-        run: cd bridge/rust && rustup toolchain install
-      - if: steps.package.outputs.cache-hit != 'true' && matrix.candidate == 'c'
-        name: Take Rust away, to show that nobody needs it for C
-        run: |
-          rustup self uninstall -y || true
-          rm -rf ~/.cargo ~/.rustup
-          for tool in cargo rustc rustup; do if command -v $tool; then sudo rm -f "$(command -v $tool)"; fi; done
-          ! command -v cargo && ! command -v rustc
       - if: steps.package.outputs.cache-hit != 'true'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.1" > /dev/null
       - id: cache
-        if: steps.package.outputs.cache-hit != 'true' && matrix.candidate == 'a'
+        if: steps.package.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -76,7 +59,7 @@ jobs:
           done
       - name: What is in the package
         run: python3 tests/contents.py "$GITHUB_WORKSPACE"/out/*
-      - if: steps.package.outputs.cache-hit != 'true' && matrix.candidate == 'a' && steps.cache.outputs.cache-hit != 'true'
+      - if: steps.package.outputs.cache-hit != 'true' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -93,14 +76,14 @@ jobs:
           name: package-android-${{ matrix.candidate }}
           path: out
 
-  # Each candidate's scenarios on a machine of its own. The measurements of all three on one.
+  # The scenarios on one machine, the measurements on another.
   installed:
     needs: build
     if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
-        candidate: [a, b, c, measure]
+        candidate: [a, measure]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -136,10 +119,7 @@ jobs:
       - name: Use the installed app
         run: |
           if [ ${{ matrix.candidate }} = measure ]; then
-            for candidate in a b c; do
-              python3 tests/installed.py android $candidate "$RUNNER_TEMP/out/$candidate-x64.apk" results measure || failed=1
-            done
-            exit ${failed:-0}
+            exec python3 tests/installed.py android a "$RUNNER_TEMP/out/a-x64.apk" results measure
           fi
           python3 tests/installed.py android ${{ matrix.candidate }} "$RUNNER_TEMP/out/${{ matrix.candidate }}-x64.apk" results \
             R01 R02 R03 R04 R04-long R05 R06 R07 R08 R09 R11 R12 R13 offline

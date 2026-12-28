@@ -1,5 +1,6 @@
 """What's fast: formats, lints, unit tests, links, and which of them a change asks for."""
 
+import json
 import os
 import re
 import shutil
@@ -9,20 +10,19 @@ import targets
 from steps import BLOCKED, FAIL, PASS, ROOT, git
 
 GUIDE = ROOT / "docs/local-verification.md"
-ALL = {"example", "a", "b", "c"}
-# The first that fits says which apps a changed file reaches. Documents and these tools reach none.
+ALL = set(targets.MAINTAINED)
+# The first that fits says which apps a changed file reaches. Documents, these tools and
+# the archive reach none.
 REACH = [
     (r".*\.md$|LICENSE$|docs/|tools/local/|Makefile$|\.github/|\.gitignore$", set()),
-    (r"crates/|Cargo\.(toml|lock)$", {"example", "a", "b"}),
+    (r"crates/|Cargo\.(toml|lock)$", {"example", "a"}),
     (r"scripts/install-nsh\.sh$", {"example", "a"}),
+    (r"examples/inspections/src/", {"example", "a"}),  # The two have the same controls.
     (r"examples/inspections/", {"example"}),
     (r"django-fieldroom/|protocol/|examples/inspections-server/|scripts/test-django\.sh$", set()),  # No app. See DJANGO.
-    (r"experiments/renderers/(nsh/)", {"a"}),
-    (r"experiments/renderers/rust/", {"a", "b"}),
-    (r"experiments/renderers/(bridge/|flutter/app_b/)", {"b"}),
-    (r"experiments/renderers/(dart_core/|flutter/app_c/)", {"c"}),
-    (r"experiments/renderers/(flutter/|install-flutter\.sh$)", {"b", "c"}),
-    (r"experiments/renderers/", {"a", "b", "c"}),
+    (r"experiments/renderers/(archive/|bridge/|dart_core/|flutter/|install-flutter\.sh$)", set()),
+    (r"experiments/renderers/", {"a"}),
+    (r"experiments/platform/", set()),  # It has no command here. `make verify` says so.
 ]
 # What the Django package's tests read. They need none of the apps.
 DJANGO = r"(django-fieldroom/|protocol/|examples/inspections-server/|scripts/test-django\.sh$)(?!.*\.md$)"
@@ -71,8 +71,19 @@ def unmapped_jobs(root=ROOT, guide=GUIDE):
     return found
 
 
+def changed_archive(root=ROOT):
+    """What's wrong with the archived clients, or an empty text. They're evidence, so they stay as they were measured."""
+    note = json.loads((Path(root) / targets.ARCHIVE / "archive.json").read_text())
+    if gone := [path for path in note["frozen"] if not (Path(root) / path).exists()]:
+        return f"gone: {', '.join(gone)}. They're in {note['revision']}"
+    if targets.fingerprint(note["frozen"], root) != note["fingerprint"]:
+        return f"changed since {note['revision']}: {targets.ARCHIVE}/README.md says what to do"
+    return ""
+
+
 def documents(run):
-    links, jobs = broken_links(), unmapped_jobs()
+    links, jobs, archive = broken_links(), unmapped_jobs(), changed_archive()
+    run.record("the archived clients are as they were", FAIL if archive else PASS, archive)
     run.record("links in documents", FAIL if links else PASS, "; ".join(links))
     run.record("each CI job is in the guide", FAIL if jobs else PASS, "; ".join(jobs))
     run.step("tests of these tools", ["python3", "-m", "unittest", "discover", "-s", "tools/local"], timeout=300)

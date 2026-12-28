@@ -1,0 +1,15 @@
+{
+  "name": "Fieldroom Gates",
+  "id": "org.fieldroom.gates",
+  "version": "0.0.1",
+  "build": 1,
+  "schemes": ["org.fieldroom.gates"],
+  "capabilities": {
+    "windows": { "kinds": ["normal"], "max": 1 },
+    "openUrl": { "schemes": ["http"] }
+  },
+  "android": { "allowBackup": false },
+  "dependencies": {
+    "gates-nsh": { "path": "ext/gates-nsh" }
+  }
+}

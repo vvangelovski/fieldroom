@@ -7,3 +7,5 @@ pictures/
 *.sqlite3
 uv.lock
 .local/
+.venv/
+experiments/platform/results/

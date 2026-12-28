@@ -3,8 +3,9 @@
 #     make verify
 #     make test-installed CANDIDATE=example PLATFORM=android
 #
-# PLATFORM is linux, macos or android, CANDIDATE is example, a, b or c. Both take several, with quotes.
-COMMANDS := doctor tools check build-all test-installed verify compare
+# PLATFORM is linux, macos or android, CANDIDATE is example or a. Both take several, with quotes.
+# ARCHIVED=1 also allows b and c, the Flutter clients of the closed study: experiments/renderers/archive.
+COMMANDS := doctor tools check build-all test-installed verify benchmark compare
 .PHONY: help $(COMMANDS)
 
 help:
@@ -13,4 +14,4 @@ help:
 $(COMMANDS):
 	@python3 tools/local $@ $(if $(PLATFORM),--platform "$(PLATFORM)") $(if $(CANDIDATE),--candidate "$(CANDIDATE)") \
 		$(if $(SCENARIOS),--scenarios "$(SCENARIOS)") $(if $(BASE),--base "$(BASE)") \
-		$(if $(TRIALS),--trials "$(TRIALS)") $(if $(BUILDS),--builds "$(BUILDS)")
+		$(if $(TRIALS),--trials "$(TRIALS)") $(if $(BUILDS),--builds "$(BUILDS)") $(if $(filter 1,$(ARCHIVED)),--archived)

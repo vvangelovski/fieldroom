@@ -1,7 +1,8 @@
 # Three clients, one form from a server
 
-The experiment behind [the renderer comparison](../../docs/milestones/0-renderer-comparison.md). It decides nothing by itself,
-and nothing outside this folder needs it, except the opt-in workflow `renderers.yml`.
+The experiment behind [the renderer comparison](../../docs/milestones/0-renderer-comparison.md). The study is closed:
+[record 7](../../docs/adr/0007-keep-nsh-and-the-rust-core.md) chose A. **B and C are [archived](archive/README.md)**, and nothing here builds them by
+default. A stays as the harness for the scenarios below, until [the example](../../examples/inspections), where new features go, covers them.
 
 | | Screen | Core |
 |---|---|---|
@@ -15,33 +16,32 @@ interface, and the contract tests that both run. [The decisions made on the way]
 ## Build one
 
 ```sh
-./install-flutter.sh ~/flutter-3.50.4    # for B and C, then add its bin to PATH
 ../../scripts/install-nsh.sh             # for A
-./build.sh c macos my-build              # a, b or c. linux, macos or android
+./build.sh a macos my-build              # linux, macos or android
 ```
 
-A needs a stable Rust, B the Rust that `bridge/rust/rust-toolchain.toml` says, C none.
+A needs a stable Rust. For B and C, see [the archive](archive/README.md).
 
 ## Test
 
 ```sh
-python3 tests/installed.py macos c /Applications/renderer_c.app results              # everything
-python3 tests/installed.py android b build.apk results R02 R08                       # some of it
+python3 tests/installed.py macos a "/Applications/Renderer A.app" results            # everything
+python3 tests/installed.py android a build.apk results R02 R08                       # some of it
 dbus-run-session -- xvfb-run python3 tests/installed.py linux a <unpacked folder> results measure
 
-(cd dart_core && dart test)                    # C's core
-(cd bridge && dart test)                       # the same contract against fieldroom-core
 (cd rust && cargo test)
-(cd flutter/ui && flutter test)                # the Flutter screen, with a scripted store
 (cd nsh && nsh test . --target linux --headless) # the NSH screen, with the real one
 python3 tests/offline.py results/offline.json rust/target/debug/commands
 ```
+
+The archived parts have tests too: `dart test` in `dart_core` (C's core) and in `bridge` (the same contract against `fieldroom-core`), and
+`flutter test` in `flutter/ui`.
 
 The installed-app tests erase the data of the experiment's own apps (`org.fieldroom.renderer…`), and nothing else. They start the form's
 server on 127.0.0.1:8765. On macOS the terminal needs Accessibility under Privacy & Security, on Linux see `tests/device_linux.py`, and
 Android has to be an emulator without Google Play.
 
-## Regenerate what's generated
+## Regenerate what's generated, for B and C only
 
 ```sh
 cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked

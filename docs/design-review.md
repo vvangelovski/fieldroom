@@ -45,6 +45,7 @@ It has to be there from the start, since it's part of a unique key and of file n
 
 - Checked: NSH 0.11.1 has no credential store.
 - Checked: `nsh-oauth2` 0.3.0, a separate module, has sessions, but needs nsh-core 0.9.
+- Since then, [an experiment](milestones/1-platform-gates.md) tries both with NSH 0.11.1.
 - Django has no OAuth server, and Fieldroom may not require one.
 
 **Proposal:** the server side takes whatever authentication the project names. Milestone 1 uses a development token against

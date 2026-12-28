@@ -1,0 +1,24 @@
+[package]
+name = "gates-nsh"
+description = "What the screen of the platform experiment gets to know about signing in. Not a part of Fieldroom."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[dependencies]
+nsh-core = "=0.11.1"
+nsh-oauth2 = { path = "../nsh-oauth2" }
+session-experiment = { path = "../../session" }
+tokio = { version = "1", default-features = false, features = ["sync"] }
+
+# Also what `nsh-oauth2` uses. Only for removing a store that can't be opened any more.
+[target.'cfg(target_os = "android")'.dependencies]
+nsh-platform-android = { version = "=0.11.1", default-features = false }

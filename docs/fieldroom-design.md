@@ -78,6 +78,8 @@ Use distinct labels for **Draft**, **Saved on device**, **Sending**, **Accepted*
 
 [Longbridge NSH](https://github.com/longbridge/nsh) supports TSX with Rust extensions through nshm crates and also allows Rust-only applications. Start with bundled TSX for screens and an app-owned Rust extension for the core. This makes layout changes easy to test while keeping pending work independent of screen lifetimes. Revisit Rust-only views after measuring bridge complexity in the prototype.
 
+NSH with the Rust core was compared with two Flutter clients and [selected on 28 December 2026](adr/0007-keep-nsh-and-the-rust-core.md). It's the only client we maintain. Milestone 1's client work waits for [two proofs](milestones/1-platform-gates.md), secret storage and browser sign-in.
+
 Start with macOS and Android to exercise one desktop and one mobile backend. Qualify iOS, Windows and Linux separately. Upstream platform availability does not establish Fieldroom support. Pin the tested NSH revision and record build requirements in the repository.
 
 The server sends data and a constrained manifest. Ship executable code with the app. Even though NSH supports runtime packages, v1 needs no downloaded TSX, dynamic evaluation or remote plugin installation.

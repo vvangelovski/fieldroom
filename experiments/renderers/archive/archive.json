@@ -1,0 +1,12 @@
+{
+ "revision": "a1876c593ab97be02a0fa95e1b65ef9a1d4bfc99",
+ "frozen": [
+  "experiments/renderers/bridge",
+  "experiments/renderers/change-cost",
+  "experiments/renderers/dart_core",
+  "experiments/renderers/flutter",
+  "experiments/renderers/install-flutter.sh",
+  "experiments/renderers/archive/workflows"
+ ],
+ "fingerprint": "490e98b0956e8e10a82bc472da9f4b4f22f2df4912c1b2264cbe75966ee84bc1"
+}

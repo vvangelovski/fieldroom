@@ -1,4 +1,4 @@
-"""The same-machine comparison of the experiment's clients: trials in turn, build times in a copy, one report."""
+"""Measures the NSH client, or the study's clients in turn on one machine: trials, build times in a copy, one report."""
 
 import json
 import os
@@ -100,10 +100,11 @@ def hardware():
     return {"processor": name, "memory_gb": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024**3)}
 
 
-def versions():
+def versions(candidates):
     asked = {
         "system": ["sw_vers", "-productVersion"] if targets.HOST == "macos" else ["uname", "-r"],
-        "rust": ["cargo", "--version"], "nsh": ["nsh", "--version"], "flutter": ["flutter", "--version"],
+        "rust": ["cargo", "--version"], "nsh": ["nsh", "--version"], 
+        "flutter": ["flutter", "--version"] if set(candidates) & set(targets.ARCHIVED) else None,
         "xcode": ["xcodebuild", "-version"] if targets.HOST == "macos" else None}
     return {name: (doctor_module.ask(*command) or "missing").splitlines()[0] for name, command in asked.items() if command}
 
@@ -177,7 +178,9 @@ def scenarios(folder, target, candidates):
 
 
 def report(run, target, artifacts, candidates, facts):
-    """compare.json and compare.md. Written also when something failed or is missing."""
+    """<command>.json and <command>.md. Written also when something failed or is missing."""
+    alone = len(candidates) == 1
+    file = "benchmark" if alone else "compare"
     rows, failures = collect(run.folder, candidates)
     seen = scenarios(run.folder, target, candidates)
     names = [name for name in apps.scenario_names() if any(name in seen[candidate] for candidate in candidates)]
@@ -186,7 +189,7 @@ def report(run, target, artifacts, candidates, facts):
     whole = {"revision": run.revision, "command": run.command, "started": run.started.isoformat(), "platform": target, **facts,
              "artifacts": {candidate: {key: value for key, value in made.items() if key != "path"} for candidate, made in artifacts.items()},
              "scenarios": seen, "metrics": rows, "failed_trials": failures, "samples": samples(run.folder)}
-    (run.folder / "compare.json").write_text(json.dumps(whole, indent=1, ensure_ascii=False) + "\n")
+    (run.folder / f"{file}.json").write_text(json.dumps(whole, indent=1, ensure_ascii=False) + "\n")
 
     def table(title, read):
         return f"| {title} | " + " | ".join(read(candidate) for candidate in candidates) + " |"
@@ -194,16 +197,20 @@ def report(run, target, artifacts, candidates, facts):
     machine = facts["hardware"]
     head = "| | " + " | ".join(targets.NAMES[candidate] for candidate in candidates) + " |\n|---|" + "---|" * len(candidates)
     lines = [
-        f"# The clients on {target}", "",
+        f"# {f'{targets.NAMES[candidates[0]]}, by itself' if alone else 'The clients'} on {target}", "",
         f"Revision `{run.revision['commit'][:12]}`{', with uncommitted changes' if run.revision['dirty'] else ''}. "
         f"{run.started:%Y-%m-%d %H:%M} UTC. {machine['processor']}, {machine['memory_gb']} GB, {targets.HOST} "
         f"{facts['versions']['system']}{'. An emulator, not a phone' if target == 'android' else ''}.",
         f"`{run.command}`", "",
-        "## Do they do the same?", "", head,
+        "## Scenarios" if alone else "## Do they do the same?", "", head,
         *(table(name, lambda one, name=name: seen[one].get(name, "not run")) for name in names), "",
     ]
     if not names:
-        lines += ["No scenario was run, so nothing below ranks them.", ""]
+        lines += ["No scenario was run." if alone else "No scenario was run, so nothing below ranks them.", ""]
+    elif alone:
+        lines += [f"**Failed or missing:** {', '.join(broken)}." if broken else "Nothing that was run failed.", "",
+                  "One client was measured. This says nothing about another one, also not beside the numbers of the closed study, which are "
+                  "from other machines.", ""]
     elif broken or unequal:
         lines += [f"**Not equal** in {', '.join(sorted(set(broken + unequal)))}. The numbers below don't rank them until that's explained.", ""]
     else:
@@ -215,7 +222,7 @@ def report(run, target, artifacts, candidates, facts):
         table("The app, MB" if target != "android" else "The package, MB", lambda one: f"{artifacts[one]['installed_bytes'] / MB:.1f}" if one in artifacts else "–"),
         table("Built for", lambda one: " and ".join(artifacts[one]["architectures"]) if one in artifacts else "–"), "",
         "## How", "",
-        f"- One warm-up and {facts['trials']} trials for each, one at a time, with another candidate first in each round. "
+        f"- One warm-up and {facts['trials']} trials{'' if alone else ' for each, one at a time, with another candidate first in each round'}. "
         f"Each trial starts from a fresh install and launches {LAUNCHES} times. The warm-up is kept in `trials/0-*` and not counted.",
         "- A launch is from the call that starts a new process to the frame with the restored form, which the app reports to the "
         "tests' server. The files are in the system's cache by then, so this is no cold start.",
@@ -226,7 +233,7 @@ def report(run, target, artifacts, candidates, facts):
                  for file in (run.folder / "trials").glob("*.json") if "memory_metric" in (raw := json.loads(file.read_text()))}),
         f"- Idle processor time is over {IDLE} s, with the form open and an accessibility client connected. "
         "Linux and Android count in steps of 10 ms, so 0 means less than 0.1 %.",
-        "- Flutter's main executable only starts the app. Its code and engine are in libraries beside it, so compare the whole app.",
+        *([] if alone else ["- Flutter's main executable only starts the app. Its code and engine are in libraries beside it, so compare the whole app."]),
         "- Builds are of a copy of this checkout, by the experiment's `build_times.py`. The downloads of Cargo, Pub and Gradle are kept, and "
         "a clean build starts without outputs of its own.", "",
         "## Limits", "",
@@ -244,8 +251,8 @@ def report(run, target, artifacts, candidates, facts):
             limits.append(f"At the {when} the Mac was {'in low power mode' if state['on_mains'] else 'on its battery'}")
     limits += run.notes
     lines += [*(f"- {limit}" for limit in limits)] or ["- None that the run noticed"]
-    lines += ["", "Every sample is in `trials/` and `builds/`, together in `compare.json`. The steps are in `summary.md`."]
-    (run.folder / "compare.md").write_text("\n".join(lines) + "\n")
+    lines += ["", f"Every sample is in `trials/` and `builds/`, together in `{file}.json`. The steps are in `summary.md`."]
+    (run.folder / f"{file}.md").write_text("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines) + "\n")
 
 
@@ -273,7 +280,7 @@ def compare(run, doctor, target, candidates, count, builds, names):
     finally:
         if targets.HOST == "macos":
             awake.terminate()
-        facts = {"architecture": targets.ARCH, "hardware": hardware(), "versions": versions(), "trials": count,
+        facts = {"architecture": targets.ARCH, "hardware": hardware(), "versions": versions(candidates), "trials": count,
                  "power": began | {"end": power()} if began["start"] else None,
                  "ended": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         report(run, target, artifacts, candidates, facts)

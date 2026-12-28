@@ -1,0 +1,149 @@
+# The two proofs of ADR 7, on installed apps: a secret in the system's own store, and signing in with the system's
+# browser at a test identity service that runs in the job. Only made-up people, and no secret of this repository.
+name: Platform gates
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "experiments/platform/**"
+      - "experiments/renderers/tests/device*"
+      - "examples/inspections/src/ui/**"
+      - "scripts/install-nsh.sh"
+      - ".github/workflows/platform-gates.yml"
+      - "!**/*.md"
+permissions:
+  contents: read
+concurrency:
+  group: platform-gates-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: "0"
+  IDENTITY_PYTHON: ${{ github.workspace }}/.identity/bin/python
+jobs:
+  # The rules, without an app: against the real service, and Linux's own store.
+  session:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: experiments/platform/session
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: python3 -m venv "$GITHUB_WORKSPACE/.identity" && "$IDENTITY_PYTHON" -m pip install -q -r ../identity/requirements.txt
+      - run: cargo fmt --check && cargo clippy --all-targets --all-features --locked -- -D warnings
+      - run: cargo test --locked
+      - run: |
+          sudo apt-get update > /dev/null && sudo apt-get install -y gnome-keyring dbus-x11 > /dev/null
+          dbus-run-session -- sh -c 'printf test | gnome-keyring-daemon --unlock --components=secrets > /dev/null &&
+            cargo test --locked --features system-store --test store'
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: python3 -m venv .identity && "$IDENTITY_PYTHON" -m pip install -q -r experiments/platform/identity/requirements.txt
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: gates-macos-${{ hashFiles('experiments/platform/nsh.lock', 'experiments/platform/**/Cargo.toml', 'scripts/install-nsh.sh') }}
+      - run: |
+          scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
+          "$RUNNER_TEMP/nsh/nsh/bin/nsh" package experiments/platform --target macos
+          cp -R "$(find .nsh/out -name '*.app' -maxdepth 2 | head -1)" /Applications/
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      # This account is thrown away with the machine. On a person's Mac nobody changes the default keychain.
+      - run: |
+          keychain="$HOME/Library/Keychains/gates.keychain-db"
+          security create-keychain -p test "$keychain"
+          security set-keychain-settings "$keychain"
+          security default-keychain -s "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security unlock-keychain -p test "$keychain"
+          echo "DISPOSABLE_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+      - run: cargo test --manifest-path experiments/platform/session/Cargo.toml --locked --features system-store
+      - run: python3 experiments/platform/tests/installed.py macos "/Applications/Fieldroom Gates.app" results
+      - if: always()
+        run: cat results/gates.json; sw_vers
+      - if: failure()
+        run: for picture in results/*-failed.png; do sips -Z 1200 -s format jpeg "$picture" --out /tmp/small.jpg > /dev/null && echo "picture $(base64 -i /tmp/small.jpg)"; break; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gates-macos
+          path: results
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      IMAGE: system-images;android-34;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          rustup target add x86_64-linux-android aarch64-linux-android
+      - run: python3 -m venv .identity && "$IDENTITY_PYTHON" -m pip install -q -r experiments/platform/identity/requirements.txt
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: gates-android-${{ hashFiles('experiments/platform/nsh.lock', 'experiments/platform/**/Cargo.toml', 'scripts/install-nsh.sh') }}
+      - run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --licenses > /dev/null || true
+          "$tools/sdkmanager" "platforms;android-36" "build-tools;35.0.1" platform-tools emulator "$IMAGE" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
+          # The first is a phone's processor, which nothing here can run. It only shows that it builds.
+          "$RUNNER_TEMP/nsh/nsh/bin/nsh" package experiments/platform --target android --abi arm64-v8a
+          "$RUNNER_TEMP/nsh/nsh/bin/nsh" package experiments/platform --target android --abi x86_64
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' ||
+            { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          for scale in window_animation_scale transition_animation_scale; do adb shell settings put global $scale 0; done
+      - run: python3 experiments/platform/tests/installed.py android "$(find .nsh/out -name '*.apk' | head -1)" results
+      - if: always()
+        run: cat results/gates.json; adb shell getprop ro.build.fingerprint
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gates-android
+          path: results

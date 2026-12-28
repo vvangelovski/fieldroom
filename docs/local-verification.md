@@ -8,7 +8,7 @@ independently, on machines that you may not have. Nothing here is part of Fieldr
 
 ```sh
 make doctor     # what this machine can build, and what's missing
-make tools      # the pinned nsh and Flutter, into this checkout
+make tools      # the pinned nsh, into this checkout
 make verify     # before a push: what your change reaches, and nothing else
 ```
 
@@ -27,27 +27,30 @@ While you're working, run less:
 
 ```sh
 make check CANDIDATE=example                               # formats, lints and fast tests, with the Rust core
-make build-all CANDIDATE="a c" PLATFORM=android            # releases, in .local/artifacts
+make build-all CANDIDATE=a PLATFORM=android                # releases, in .local/artifacts
 make test-installed CANDIDATE=example                      # builds if needed, installs, uses, kills and restarts
-make test-installed CANDIDATE=b SCENARIOS="R02 R08"        # some of the experiment's scenarios
+make test-installed CANDIDATE=a SCENARIOS="R02 R08"        # some of the experiment's scenarios
 ```
 
-`PLATFORM` is `linux`, `macos` or `android`, and by default the machine's own. `CANDIDATE` is `example`, the app in `examples/inspections`, or
-one of the [clients that are compared](../experiments/renderers/README.md): `a` (NSH and Rust), `b` (Flutter and Rust) or `c` (Flutter and Dart).
+`PLATFORM` is `linux`, `macos` or `android`, and by default the machine's own. `CANDIDATE` is `example`, the app in `examples/inspections`,
+or `a`, the [NSH client of the study](../experiments/renderers/README.md) with more scenarios. Without one, it's both. None of this needs, starts or
+installs Flutter or Dart.
 
-## The comparison
+## Measurements
 
 ```sh
-make compare                                # a, b and c on this machine
-make compare PLATFORM=android               # in an emulator
-make compare TRIALS=10 BUILDS=0             # more trials, without build times
+make benchmark                              # A on this machine
+make benchmark PLATFORM=android             # in an emulator
+make benchmark TRIALS=10 BUILDS=0           # more trials, without build times
 ```
 
-It builds the three, runs every scenario, takes a warm-up and five trials of each in turn, and times the builds in a copy of the
-checkout. Run it for a decision about feasibility or performance, not for an ordinary change. The build times take longest, because each clean
-build of A compiles NSH. The report is `.local/runs/<time>-compare/compare.md`, with every sample beside it.
+It builds A, runs every scenario, takes a warm-up and five trials, and times the builds in a copy of the checkout. Run it for a decision about
+performance, not for an ordinary change. The build times take longest, because each clean build compiles NSH. The report is
+`.local/runs/<time>-benchmark/benchmark.md`, with every sample beside it. **It measures one client.** Compare it with another run on the same machine, and never
+call it a comparison of the three. macOS and Android don't compare either, and an emulator says nothing about a phone's speed.
 
-Compare macOS with macOS and Android with Android. An emulator says nothing about a phone's speed.
+The Flutter clients, `b` and `c`, are [archived](../experiments/renderers/archive/README.md). `make compare`, or a command that names one of them, stops with an error and runs
+nothing else instead. `ARCHIVED=1` allows it. The archive says how to repeat the comparison as it was.
 
 ## What the results mean
 
@@ -64,7 +67,7 @@ A command succeeds only if everything that was asked of it passed. Otherwise it 
 out Android if the machine isn't ready for it, says so, and fails only if you asked for it with `PLATFORM=android`.
 
 An app is only used again if it was built from the very sources that are there now. Each run compares the installed copy with what was
-built, and the build's name with the one on the screen of a, b and c.
+built, and the build's name with the one on the screen of A.
 
 ## On a Mac
 
@@ -74,7 +77,7 @@ built, and the build's name with the one on the screen of a, b and c.
 - For numbers that mean something, plug it in, turn low power mode off, and close what's busy. The report says if it wasn't so.
 - Apps run from `.local/installed`, not from `/Applications`. Their data is in `~/Library/Application Support/org.fieldroom…`, where
   macOS puts it, and is removed afterwards. If a folder was there before, the run stops and leaves it alone.
-- A needs Xcode's command line tools. B and C need all of Xcode.
+- Xcode's command line tools are enough.
 
 ## Android
 
@@ -87,7 +90,7 @@ newer. If your `JAVA_HOME` is an older one, leave it and link the other for this
 ## What it leaves behind
 
 Everything is in `.local/`, which Git ignores, and in the ignored output folders of the builds. Delete `.local/runs` and
-`.local/artifacts` whenever you like. It never clears the shared caches of Cargo, Pub or Gradle. Gradle and `adb` leave a process in the background, as they always do.
+`.local/artifacts` whenever you like. It never clears the shared caches of Cargo or Gradle. Gradle and `adb` leave a process in the background, as they always do.
 
 ## Which CI job is which command
 
@@ -100,12 +103,14 @@ A job without a row here fails `make check`.
 | `ci.yml` | `linux` | On Linux, `make check` and `make test-installed` with `CANDIDATE=example` | From a Mac, all of it: it needs GTK and a virtual display |
 | `ci.yml` | `macos` | On a Mac, `make test-installed CANDIDATE=example` | From Linux, all of it. Always: macOS 15 and a fresh account |
 | `ci.yml` | `android` | `make test-installed CANDIDATE=example PLATFORM=android` | The package for the other processor: x86-64 from a Mac, `arm64` from Linux |
-| `renderers.yml` | `cores` | `make check CANDIDATE="a b c"` | |
+| `renderers.yml` | `cores` | `make check CANDIDATE=a` | |
 | `renderers.yml` | `android` | The two rows below | |
-| `renderers.yml` | `macos` | On a Mac, `make compare BUILDS=0` | From Linux, all of it |
-| `renderers-android.yml` | `build` | `make build-all CANDIDATE="a b c" PLATFORM=android` | That C builds after Rust was removed, and the other processor |
-| `renderers-android.yml` | `installed` | `make compare PLATFORM=android BUILDS=0` | |
-| `renderers-build-times.yml` | `time` | `make compare` | |
+| `renderers.yml` | `macos` | On a Mac, `make benchmark BUILDS=0` | From Linux, all of it |
+| `renderers-android.yml` | `build` | `make build-all CANDIDATE=a PLATFORM=android` | The other processor |
+| `renderers-android.yml` | `installed` | `make benchmark PLATFORM=android BUILDS=0` | |
+| `platform-gates.yml` | `session` | `cargo test` in `experiments/platform/session` | |
+| `platform-gates.yml` | `macos` | On a Mac, [by hand](../experiments/platform/README.md) | From Linux, all of it. Always: a locked keychain, because that one can be thrown away |
+| `platform-gates.yml` | `android` | [By hand](../experiments/platform/README.md), with an emulator | The package for the other processor |
 
 ## In a pull request
 

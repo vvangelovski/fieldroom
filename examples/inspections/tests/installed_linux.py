@@ -13,6 +13,7 @@ folder, if there is one.
 
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -176,6 +177,40 @@ def main(executable, pictures=None):
                 app.key("space")
                 app.says(f"Process {app.process.pid}, observers: {observers}")
             print("ok: a closed inspection leaves no observer")
+        finally:
+            app.kill()
+
+        # Another process has the store for longer than the app waits for it.
+        store = next(Path(data).rglob("drafts.sqlite3"))
+        holder = sqlite3.connect(store, isolation_level=None)
+        holder.execute("BEGIN IMMEDIATE")
+        app = App(executable, data)
+        try:
+            retry = app.named("Try again")
+            app.take_keyboard()
+            assert not app.named("Notes", "text").get_state_set().contains(Atspi.StateType.SENSITIVE)
+            subprocess.run(["xdotool", "type", "Hurry"], check=True)  # noqa: S603, S607
+            assert NOTES not in text_of(app.named("Notes", "text"))
+            picture("4-locked")
+            holder.execute("ROLLBACK")
+            app.tab_to(retry.get_name())
+            app.key("space")
+            app.says("Saved on device")
+            assert text_of(app.named("Notes", "text")) == NOTES
+            app.tab_to("Notes")
+            app.key("ctrl+End")
+            subprocess.run(["xdotool", "type", "--delay", "30", " now"], check=True)  # noqa: S603, S607
+            wait("the notes", lambda: text_of(app.named("Notes", "text")) == f"{NOTES} now")
+            app.says("Saved on device")
+            print("ok: a store that was locked at the start works again in the same process, and nothing could be typed before")
+        finally:
+            holder.close()
+            app.kill()
+
+        app = App(executable, data)
+        try:
+            app.says("Saved on device")
+            assert text_of(app.named("Notes", "text")) == f"{NOTES} now"
         finally:
             app.kill()
 
