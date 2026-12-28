@@ -5,10 +5,11 @@ The two proofs that [record 7](../adr/0007-keep-nsh-and-the-rust-core.md) asks f
 
 | | macOS | Android, emulator | Android, a phone |
 |---|---|---|---|
-| **A. A secret in the system's store** | Passed | Open | Untested |
+| **A. A secret in the system's store** | Passed | Passed | Untested |
 | **B. Signing in with the system's browser** | Passed | Open | Untested |
 
-**macOS passed. On Android each scenario passed, but not in every run: the sign-in page sometimes disappears, and we don't know why yet.** An emulator isn't a phone, so nothing here says that one works.
+**The secret passed on both. Signing in passed on macOS, and stays open on Android:** each scenario passed there, but in 3 of 9 runs at GitHub the sign-in page went away by itself once,
+and we don't know why. An emulator isn't a phone, so nothing here says that one works.
 
 ## What was run
 
@@ -19,7 +20,7 @@ The installed app, with real clicks, against a real OAuth server on the same mac
 | Machine | GitHub's virtual Mac, macOS 15.8.3 | An emulator with Android 14, x86-64, on GitHub's Linux |
 | Browser | Safari | Chrome 113, in a Custom Tab |
 | Store | The login keychain, in one that's thrown away | A file that a key in Android's Keystore encrypts |
-| Run | [`b7b40b6`](https://github.com/vvangelovski/fieldroom/actions/runs/52353792130/job/161927986830) | [`b7b40b6`](https://github.com/vvangelovski/fieldroom/actions/runs/52353792130/job/161927986818), where `sign-out` failed |
+| Run | [`b7b40b6`](https://github.com/vvangelovski/fieldroom/actions/runs/52353792130/job/161927986830) | [`b7b40b6`, second try](https://github.com/vvangelovski/fieldroom/actions/runs/52353792130/job/161948925895) and [`2390768`](https://github.com/vvangelovski/fieldroom/actions/runs/52368506537/job/161978314113) |
 
 | Scenario | Proof | macOS | Android |
 |---|---|---|---|
@@ -39,6 +40,24 @@ up, and no token in the app's files. The person said what the app showed. The sc
 
 The app asks for a code with PKCE (S256), has no client secret, and never shows a page for a password itself. Its screen gets who is signed in, and no token, code
 or address. If the store can't be used, nobody is signed in and nothing is written elsewhere.
+
+## Open: the page that goes away on Android
+
+In 3 of 9 runs at GitHub, one sign-in of about ten didn't finish: Chrome was no longer on the screen. In the last of them the app said "Cancelled", which is right when the browser is gone. The
+scenarios after it passed.
+
+| Run | Where | What the test saw |
+|---|---|---|
+| [`2edfa5d`](https://github.com/vvangelovski/fieldroom/actions/runs/52338951559/job/161876985769) | `accounts` | Nothing of Chrome |
+| [`0d635e9`](https://github.com/vvangelovski/fieldroom/actions/runs/52347773976/job/161907316105) | `sign-out` | Nothing of Chrome |
+| [`b7b40b6`, first try](https://github.com/vvangelovski/fieldroom/actions/runs/52353792130/job/161927986818) | `sign-out` | The app, with "Cancelled" |
+
+- **Not the reason, as far as we know: a crash of Chrome's graphics.** On an emulator on an Apple M2 Pro (Android 14, arm64, the same Chrome) Chrome's process for graphics crashed 2 to 6 times in a scenario. After six
+  [Chrome ends itself](https://raw.githubusercontent.com/chromium/chromium/113.0.5672.136/content/browser/gpu/gpu_process_host.cc). 35 of 36 repeats of `sign-out` passed there, and in the other one a tap did nothing. Without Vulkan
+  in Chrome there were no crashes, 6 of 6 repeats passed, and then all scenarios. But GitHub's emulator [had none with Vulkan either](https://github.com/vvangelovski/fieldroom/actions/runs/52368506537/job/161978314113).
+- **Not checked: the test itself.** It erases Chrome's data just before, and Android may still be closing Chrome's screens when the next one opens.
+- **Next:** the test now prints what Android itself says about ended processes and screens when a scenario fails. The next failure should name who closed the page. If it's the test, it has to wait. If it's
+  Chrome or the app, a phone has to show whether people get it too.
 
 ## What it found
 

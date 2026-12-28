@@ -10,7 +10,7 @@ technician is told.
 serves records and takes answers, but no app talks to it yet, and nothing is published. Don't use it with real data.
 
 The client is chosen: [NSH with a core in Rust](docs/adr/0007-keep-nsh-and-the-rust-core.md), after [a comparison with two in Flutter](docs/milestones/0-renderer-comparison.md).
-Whether it can keep secrets and sign people in on macOS and Android is [being shown now](docs/milestones/1-platform-gates.md). Before that, the client gets no new features.
+It keeps secrets and signs people in on macOS. On Android's emulator signing in [isn't reliable in our test yet](docs/milestones/1-platform-gates.md), and no phone was tried. Before that's settled, the client gets no new features.
 
 ## What's here
 

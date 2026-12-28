@@ -11,6 +11,7 @@
 | `App.tsx` | One screen, with the example's controls |
 | `identity` | A real OAuth server, django-oauth-toolkit, for two made-up people. It runs on this machine only, and forgets everything |
 | `tests/installed.py` | Uses the installed app with the system's browser, and kills it |
+| `tests/by_hand.py` | Leads a person through the same on their own Mac |
 
 ## Run it
 
