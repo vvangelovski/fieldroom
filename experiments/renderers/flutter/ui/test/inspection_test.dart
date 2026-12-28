@@ -251,4 +251,20 @@ void main() {
     expect(paste('${'x' * 998}👩‍🔧').text, 'x' * 998);
     expect(paste('${'x' * 999}e\u0301').text, 'x' * 999);
   });
+
+  testWidgets('on macOS, a group has the name that the engine leaves off the field', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final field = fixture('A').fields.last;
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: NotesField(field: field, controller: controller, onChanged: (_) {}),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel(field.label), findsNWidgets(2));
+    semantics.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

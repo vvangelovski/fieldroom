@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:renderer_api/renderer_api.dart';
@@ -64,20 +65,28 @@ class NotesField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
-    child: TextField(
-      controller: controller,
-      onChanged: onChanged,
-      readOnly: onChanged == null,
-      minLines: 3,
-      maxLines: 5,
-      inputFormatters: [CodePointLimit(field.maxLength!)],
-      decoration: InputDecoration(
-        labelText: field.label,
-        floatingLabelBehavior: FloatingLabelBehavior.always,
-        border: const OutlineInputBorder(),
+    child: _named(
+      TextField(
+        controller: controller,
+        onChanged: onChanged,
+        readOnly: onChanged == null,
+        minLines: 3,
+        maxLines: 5,
+        inputFormatters: [CodePointLimit(field.maxLength!)],
+        decoration: InputDecoration(
+          labelText: field.label,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          border: const OutlineInputBorder(),
+        ),
       ),
     ),
   );
+
+  /// Flutter 3.50.4 gives a text field no name in macOS's accessibility tree. So a group around it
+  /// has the name there. Elsewhere it would be read twice.
+  Widget _named(Widget child) => defaultTargetPlatform == TargetPlatform.macOS
+      ? Semantics(label: field.label, container: true, explicitChildNodes: true, child: child)
+      : child;
 }
 
 /// Counts as Django's `max_length` does. Flutter's own `maxLength` counts what looks like one

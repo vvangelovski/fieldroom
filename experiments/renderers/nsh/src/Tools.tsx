@@ -78,8 +78,11 @@ export function Tools(props: { form: Form }) {
   // The same three as in Flutter. See docs/adr/0005.
   const probe = async () => {
     const attempt = async (what: () => Promise<unknown>) => {
+      const patience = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("no answer in 5 s")), 5000),
+      );
       try {
-        await what();
+        await Promise.race([what(), patience]);
         return "allowed";
       } catch (error) {
         return `denied (${(error as { code?: string }).code ?? error})`;
