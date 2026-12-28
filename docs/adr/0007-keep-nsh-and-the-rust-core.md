@@ -1,6 +1,22 @@
 # 7. Keep NSH and the Rust core, and prove sign-in next
 
-Proposed, 28 December 2026. It waits for the maintainer. If it's accepted, records 1 to 5 stay as they are.
+Accepted by the maintainer, 28 December 2026. Records 1 to 5 stay as they are. The architecture is chosen. **The client for milestone 1 isn't
+cleared yet**: that takes both proofs below, and [their record](../milestones/1-platform-gates.md) says how far they are.
+
+## What was accepted
+
+- **NSH with the Rust core (A) is the client that we maintain.** `examples/inspections` is where features of the client go. The study's
+  app A, in `experiments/renderers/nsh`, stays only as the harness for the scenarios and the measurements, because the
+  example doesn't have forms from a server yet. It goes when the example covers what it tests.
+- **The two Flutter clients (B and C) are archived, not deleted.** They stay where they are, frozen, and nothing builds them unless somebody asks.
+  [How to run them again](../../experiments/renderers/archive/README.md). This replaces "then what lost is deleted" below.
+- **The two proofs started on 28 December 2026.** If one is still open around 4 January 2027, that's when we look at this decision again.
+  Until both are done, no broad work on the client's features.
+- **Rust owns** networking, synchronization, drafts, the queue and reading the protocol. **NSH owns** drawing, input, focus, accessibility and the
+  app's lifecycle. What the system offers, such as its browser and its store for secrets, comes through thin adapters.
+
+The rest is the proposal as it was accepted, with its findings and conditions. The study was on virtual Macs, an Android emulator and a virtual Linux
+display, and read what screen readers are given. No phone and no listening person was part of it, and that's still so.
 
 ## Context
 
@@ -43,6 +59,16 @@ store for secrets, and a sign-in through the system's browser. If either can't b
 - The experiment stays until the two proofs are done. Then what lost is deleted.
 
 ## When to look again
+
+Each of these starts a review of this decision. None of them brings a second client back by itself.
+
+- Signing in or the store for secrets can't be made to work on a platform that we need.
+- A person with a screen reader or only a keyboard can't do the work, and we can't fix it from our side.
+- A real phone shows a problem that comes back each time: lost input, crashes, speed or battery.
+- iOS is wanted, and NSH or our core can't do there what macOS and Android do.
+- Keeping up with NSH becomes too much for one maintainer.
+
+The proposal had named these:
 
 - One of the two proofs fails, or an upgrade of NSH costs more than a few days.
 - NSH stops being developed.
