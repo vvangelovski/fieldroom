@@ -144,6 +144,11 @@ of code. For one branch, use **Run workflow** with that branch. Here it's `FULL=
 
 **To repeat a job that failed,** find its row below. `python3 tools/local plan --base <the commit it compared with>` shows the same plan.
 
+**Caches.** The builds of NSH are only saved on `main`, and every branch starts from them. GitHub keeps 10 GB, and the five of them are about 8 GB, so one more kind of cache pushes another one out. A
+branch that changes a lockfile builds what's new in each run.
+
+`python3 tools/local/ci_times.py` shows how long past pull requests took. [The first measurements](milestones/1-faster-checks.md) are the baseline.
+
 ### Which job is which command
 
 A job without a row here fails `make documents`.
