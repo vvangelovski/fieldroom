@@ -1,0 +1,183 @@
+# The three clients of experiments/renderers, on macOS and Android. Not part of CI: nothing of
+# Fieldroom waits for it. Start it by hand, or push to the experiment's own branch.
+name: Renderer experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-3cuotu]
+    paths: ["experiments/renderers/**", "!**/*.md", "!experiments/renderers/tests/build_times.py", ".github/workflows/renderers.yml"]
+permissions:
+  contents: read
+  actions: read # To hand the packages from one job to the next.
+concurrency:
+  group: renderers-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: "0"
+  IMAGE: system-images;android-34;google_apis;x86_64
+defaults:
+  run:
+    working-directory: experiments/renderers
+jobs:
+  # What needs no installed app: the cores with their stores, and the offline command.
+  cores:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          (cd bridge/rust && rustup toolchain install)
+          ./install-flutter.sh "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: cd dart_core && dart pub get --enforce-lockfile && dart analyze --fatal-infos && dart test
+      - run: cd rust && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked && cargo build --locked
+      - run: cd bridge && dart pub get --enforce-lockfile && dart analyze --fatal-infos && dart test
+      - run: cd flutter/ui && flutter pub get && flutter analyze && flutter test
+      - run: |
+          (cd dart_core && dart build cli -t bin/commands.dart -o "$RUNNER_TEMP/commands")
+          python3 tests/offline.py "$RUNNER_TEMP/offline-rust.json" rust/target/debug/commands
+          python3 tests/offline.py "$RUNNER_TEMP/offline-dart.json" "$RUNNER_TEMP/commands/bundle/bin/commands"
+          cmp "$RUNNER_TEMP/offline-rust.json" "$RUNNER_TEMP/offline-dart.json"
+          cat "$RUNNER_TEMP/offline-rust.json"
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos, android]
+        candidate: [a, b, c]
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ matrix.candidate == 'a' && format('{0}/target', github.workspace) || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.candidate == 'a'
+        run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          [ ${{ matrix.platform }} = macos ] || rustup target add x86_64-linux-android aarch64-linux-android
+          ../../scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
+          echo "$RUNNER_TEMP/nsh/nsh/bin" >> "$GITHUB_PATH"
+      - if: matrix.candidate != 'a'
+        run: |
+          ./install-flutter.sh "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      # The toolchain file of the bridge says which Rust.
+      - if: matrix.candidate == 'b'
+        run: cd bridge/rust && rustup toolchain install
+      - if: matrix.candidate == 'c'
+        name: Take Rust away, to show that nobody needs it for C
+        run: |
+          rustup self uninstall -y || true
+          rm -rf ~/.cargo ~/.rustup
+          for tool in cargo rustc rustup; do if command -v $tool; then sudo rm -f "$(command -v $tool)"; fi; done
+          ! command -v cargo && ! command -v rustc
+      - if: matrix.platform == 'android'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.1" > /dev/null
+      - id: cache
+        if: matrix.candidate == 'a'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: renderers-a-${{ matrix.platform }}-${{ hashFiles('Cargo.lock', 'experiments/renderers/nsh/nsh.lock', 'scripts/install-nsh.sh') }}
+      - name: Build
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          for abi in $([ ${{ matrix.platform }} = macos ] && echo x64 || echo arm64 x64); do
+            package=$(./build.sh ${{ matrix.candidate }} ${{ matrix.platform }} "$GITHUB_RUN_ID-${{ matrix.candidate }}" $abi | tail -1)
+            if [ ${{ matrix.platform }} = macos ]; then
+              tar -cf "$RUNNER_TEMP/out/${{ matrix.candidate }}.tar" -C "$(dirname "$package")" "$(basename "$package")"
+            else
+              cp "$package" "$RUNNER_TEMP/out/${{ matrix.candidate }}-$abi.apk"
+            fi
+          done
+      - name: What is in the package
+        run: python3 tests/contents.py "$RUNNER_TEMP"/out/*
+      - if: matrix.candidate == 'a' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.platform }}-${{ matrix.candidate }}
+          path: ${{ runner.temp }}/out
+
+  # Each candidate's scenarios on a machine of its own. The measurements of all three on one.
+  installed:
+    needs: build
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos, android]
+        candidate: [a, b, c, measure]
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 75
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -D "$RUNNER_TEMP/in" \
+            -p "package-${{ matrix.platform }}-${{ matrix.candidate == 'measure' && '*' || matrix.candidate }}"
+          mkdir "$RUNNER_TEMP/out" && find "$RUNNER_TEMP/in" -type f -exec mv {} "$RUNNER_TEMP/out" \;
+      - if: matrix.platform == 'macos'
+        run: |
+          for package in "$RUNNER_TEMP"/out/*.tar; do sudo tar -xf "$package" -C /Applications; done
+          sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; ls /Applications | grep -i renderer
+      - if: matrix.platform == 'android'
+        name: Start the emulator
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --licenses > /dev/null || true
+          "$tools/sdkmanager" platform-tools emulator "$IMAGE" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' ||
+            { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb=$ANDROID_HOME/platform-tools/adb
+          for scale in window_animation_scale transition_animation_scale; do $adb shell settings put global $scale 0; done
+          lscpu | grep 'Model name'; nproc; $adb shell getprop ro.build.fingerprint
+      - name: Use the installed app
+        run: |
+          package() {
+            if [ ${{ matrix.platform }} = macos ]; then
+              case $1 in a) echo "/Applications/Renderer A.app" ;; *) echo "/Applications/renderer_$1.app" ;; esac
+            else echo "$RUNNER_TEMP/out/$1-x64.apk"; fi
+          }
+          if [ ${{ matrix.candidate }} = measure ]; then
+            for candidate in a b c; do
+              python3 tests/installed.py ${{ matrix.platform }} $candidate "$(package $candidate)" results measure || failed=1
+            done
+            exit ${failed:-0}
+          fi
+          python3 tests/installed.py ${{ matrix.platform }} ${{ matrix.candidate }} "$(package ${{ matrix.candidate }})" results \
+            R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 R11 R12 R13 offline
+      # The files are in the artifact too. In the log they can be read without an account.
+      - if: always()
+        run: python3 tests/show.py results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results-${{ matrix.platform }}-${{ matrix.candidate }}
+          path: experiments/renderers/results
