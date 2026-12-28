@@ -12,6 +12,7 @@ test("nothing can be typed or chosen before the draft is there, and nothing is l
   await app.press("role:radio[Pass]").catch(() => {});
   await app.waitFor(`text:${FIRST}`);
   expect(app.enabled("label:Notes")).toBe(false);
+  expect(app.value("label:Notes")).toBe("");
 
   await app.press("role:button[Answer job-1]");
   await app.waitFor("Saved on device");
@@ -70,6 +71,7 @@ test("a draft that can't be read can be asked for again, and isn't replaced mean
   await app.type("label:Notes", "Hurry").catch(() => {});
   await app.waitFor(`text:${FIRST}`);
   await app.waitFor(`text:${SECOND}`);
+  expect(app.value("label:Notes")).toBe("");
 
   await app.press("role:button[Try again]");
   await app.press("role:button[Answer job-1]");
