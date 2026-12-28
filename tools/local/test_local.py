@@ -221,6 +221,7 @@ class Checks(Case):
             "django-fieldroom/src/fieldroom/sites.py": True,
             "examples/inspections-server/jobs/models.py": True,
             "scripts/test-django.sh": True,
+            "protocol/v1/errors.json": True,
             "django-fieldroom/README.md": False,
             "examples/inspections/App.tsx": False,
         }.items():

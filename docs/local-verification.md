@@ -18,7 +18,7 @@ make verify     # before a push: what your change reaches, and nothing else
 | You changed | It runs |
 |---|---|
 | Documents, or `tools/local` | Links, the table of CI jobs below, and the tools' own tests |
-| The Django package, or its example project | Its lints and tests, on the oldest and the newest Django. It needs [uv](https://docs.astral.sh/uv/) |
+| The Django package, its example project, or the protocol | Its lints and tests, on the oldest and the newest Django. It needs [uv](https://docs.astral.sh/uv/) |
 | One client | Its lints and tests, its build, and the installed app |
 | `crates/`, or something else that's shared | The same for every app that uses it |
 | A file that `REACH` in `tools/local/checks.py` doesn't know | Everything |

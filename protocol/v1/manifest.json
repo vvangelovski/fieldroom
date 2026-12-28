@@ -1,0 +1,55 @@
+{
+  "protocol": 1,
+  "revision": "4c1f0f0b8a3e",
+  "workspace": "default",
+  "account": {"id": "7", "label": "ana"},
+  "development": true,
+  "resources": [
+    {
+      "key": "jobs",
+      "label": "My jobs",
+      "fields": [
+        {"key": "asset_label", "kind": "text", "label": "Equipment"},
+        {"key": "due_at", "kind": "datetime", "label": "Due"},
+        {
+          "key": "status",
+          "kind": "choice",
+          "label": "Status",
+          "options": [
+            {"value": "assigned", "label": "Assigned"},
+            {"value": "inspected", "label": "Inspected"}
+          ]
+        }
+      ],
+      "list_display": ["asset_label", "due_at", "status"],
+      "actions": [
+        {
+          "key": "inspect",
+          "label": "Inspect",
+          "version": 1,
+          "offline": true,
+          "fields": [
+            {
+              "key": "result",
+              "kind": "choice",
+              "label": "Result",
+              "required": true,
+              "options": [
+                {"value": "pass", "label": "Pass"},
+                {"value": "repair", "label": "Needs repair"}
+              ]
+            },
+            {
+              "key": "notes",
+              "kind": "text",
+              "label": "Notes",
+              "required": false,
+              "multiline": true,
+              "max_length": 1000
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

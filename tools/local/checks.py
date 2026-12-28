@@ -16,7 +16,7 @@ REACH = [
     (r"crates/|Cargo\.(toml|lock)$", {"example", "a", "b"}),
     (r"scripts/install-nsh\.sh$", {"example", "a"}),
     (r"examples/inspections/", {"example"}),
-    (r"django-fieldroom/|examples/inspections-server/|scripts/test-django\.sh$", set()),  # No app. See DJANGO.
+    (r"django-fieldroom/|protocol/|examples/inspections-server/|scripts/test-django\.sh$", set()),  # No app. See DJANGO.
     (r"experiments/renderers/(nsh/)", {"a"}),
     (r"experiments/renderers/rust/", {"a", "b"}),
     (r"experiments/renderers/(bridge/|flutter/app_b/)", {"b"}),
@@ -25,7 +25,7 @@ REACH = [
     (r"experiments/renderers/", {"a", "b", "c"}),
 ]
 # What the Django package's tests read. They need none of the apps.
-DJANGO = r"(django-fieldroom/|examples/inspections-server/|scripts/test-django\.sh$)(?!.*\.md$)"
+DJANGO = r"(django-fieldroom/|protocol/|examples/inspections-server/|scripts/test-django\.sh$)(?!.*\.md$)"
 # The oldest and the newest, as in ci.yml: Python, Django.
 DJANGO_VERSIONS = [("3.10", "5.2"), ("3.14", "6.1")]
 

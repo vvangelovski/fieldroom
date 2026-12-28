@@ -13,3 +13,4 @@ status: a later record replaces it. A pull request that departs from [the design
 | [0006](0006-server-package-boundaries.md) | The HTTP API stays in the Django package, without integrations as dependencies | Accepted |
 | [0007](0007-keep-nsh-and-the-rust-core.md) | Keep NSH and the Rust core, and prove sign-in before milestone 1's client | Proposed |
 | [0008](0008-what-a-resource-has-to-say.md) | A resource names its model, and its revision isn't one of its fields | Accepted |
+| [0009](0009-protocol-rules.md) | The server refuses what it doesn't know, and an app ignores it | Accepted |

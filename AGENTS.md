@@ -24,6 +24,7 @@ For people and coding agents alike. [The design](docs/fieldroom-design.md) is th
 | `crates/fieldroom-nsh` | The bridge to NSH, and what TSX imports as `fieldroom-nsh` |
 | `examples/inspections` | The example app, its screen tests and the installed-app tests |
 | `django-fieldroom` | The Django package, imported as `fieldroom`, and its tests |
+| `protocol` | What goes over the wire, with the examples that tests of every client and the server read |
 | `examples/inspections-server` | The Django project that the tests use |
 | `tools/local`, `Makefile` | Builds, tests and compares the apps on your machine |
 | `docs/adr`, `docs/milestones` | Decisions, and what was shown on which platform |
@@ -70,6 +71,11 @@ Start with [the local workflow](docs/local-verification.md). `make doctor` says 
   platform's isn't.
 - Tests of concurrency in Django run on PostgreSQL. SQLite ignores `select_for_update()`.
 - Never skip a test to get a green run.
+
+## Changes of the protocol
+
+Change [the examples](protocol/README.md) first, in the same pull request as the code. A new member of an answer is fine. A new meaning
+for an old one isn't.
 
 ## Migrations of the device's store
 
