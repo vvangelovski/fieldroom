@@ -7,42 +7,11 @@ import shutil
 from pathlib import Path
 
 import targets
-from steps import BLOCKED, FAIL, PASS, ROOT, git
+from steps import BLOCKED, FAIL, LOCAL, PASS, ROOT, git
 
 GUIDE = ROOT / "docs/local-verification.md"
-ALL = set(targets.MAINTAINED)
-# The first that fits says which apps a changed file reaches. Documents, these tools and
-# the archive reach none.
-REACH = [
-    (r".*\.md$|LICENSE$|docs/|tools/local/|Makefile$|\.github/|\.gitignore$", set()),
-    (r"crates/|Cargo\.(toml|lock)$", {"example", "a"}),
-    (r"scripts/install-nsh\.sh$", {"example", "a"}),
-    (r"examples/inspections/src/", {"example", "a"}),  # The two have the same controls.
-    (r"examples/inspections/", {"example"}),
-    (r"django-fieldroom/|protocol/|examples/inspections-server/|scripts/test-django\.sh$", set()),  # No app. See DJANGO.
-    (r"experiments/renderers/(archive/|bridge/|dart_core/|flutter/|install-flutter\.sh$)", set()),
-    (r"experiments/renderers/", {"a"}),
-    (r"experiments/platform/", set()),  # It has no command here. `make verify` says so.
-]
-# What the Django package's tests read. They need none of the apps.
-DJANGO = r"(django-fieldroom/|protocol/|examples/inspections-server/|scripts/test-django\.sh$)(?!.*\.md$)"
 # The oldest and the newest, as in ci.yml: Python, Django.
 DJANGO_VERSIONS = [("3.10", "5.2"), ("3.14", "6.1")]
-
-
-def reached(files):
-    """The apps that changed files are a part of. A file that nobody thought of reaches all."""
-    found = set()
-    for file in files:
-        found |= next((apps for pattern, apps in REACH if re.match(pattern, file)), ALL)
-    return [one for one in targets.INPUTS if one in found]
-
-
-def changed(base):
-    """Files that differ from where this branch left `base`, committed or not."""
-    start = git("merge-base", "HEAD", base).strip()
-    names = git("diff", "--name-only", "-z", start) + git("ls-files", "-z", "--others", "--exclude-standard")
-    return sorted(filter(None, set(names.split("\0"))))
 
 
 def broken_links(root=ROOT):
@@ -81,20 +50,20 @@ def changed_archive(root=ROOT):
     return ""
 
 
-def documents(run):
+def documents(run, tools=True):
     links, jobs, archive = broken_links(), unmapped_jobs(), changed_archive()
     run.record("the archived clients are as they were", FAIL if archive else PASS, archive)
     run.record("links in documents", FAIL if links else PASS, "; ".join(links))
     run.record("each CI job is in the guide", FAIL if jobs else PASS, "; ".join(jobs))
-    run.step("tests of these tools", ["python3", "-m", "unittest", "discover", "-s", "tools/local"], timeout=300)
+    if tools:
+        run.step("tests of these tools", ["python3", "-m", "unittest", "discover", "-s", "tools/local"], timeout=300)
 
 
-def reaches_django(files):
-    return any(re.match(DJANGO, file) for file in files)
-
-
-def django(run, doctor):
-    """The Django package. Mirrors the CI job `django`."""
+def django(run, doctor, fast=False, postgresql=False):
+    """
+    The Django package. Mirrors the CI job `django`. `fast` is the oldest Django on SQLite, and with `postgresql` a run
+    isn't whole without it.
+    """
     if gone := doctor.need_uv():
         run.record("the Django package", BLOCKED, gone)
         return
@@ -103,14 +72,17 @@ def django(run, doctor):
     where = ["--config", "django-fieldroom/pyproject.toml", "django-fieldroom", "examples/inspections-server"]
     run.step("ruff, Django", [*ruff, "check", *where])
     run.step("ruff format, Django", [*ruff, "format", "--check", *where])
-    for python, version in DJANGO_VERSIONS:
+    for python, version in DJANGO_VERSIONS[:1] if fast else DJANGO_VERSIONS:
         command = ["scripts/test-django.sh", python, version]
         run.step(f"tests, Django {version}, SQLite", command, env=os.environ | {"FIELDROOM_DB": ""})
-        if os.environ.get("FIELDROOM_DB") == "postgresql":
+        if os.environ.get("FIELDROOM_DB") == "postgresql" and not fast:
             run.step(f"tests, Django {version}, PostgreSQL", command)
-    if os.environ.get("FIELDROOM_DB") != "postgresql":
-        why = "FIELDROOM_DB doesn't name PostgreSQL, see django-fieldroom/README.md"
-        run.not_here("commands that meet, on PostgreSQL", why, "CI job `django`")
+    if os.environ.get("FIELDROOM_DB") != "postgresql" and not fast:
+        what, why = "commands that meet, on PostgreSQL", "FIELDROOM_DB doesn't name PostgreSQL, see django-fieldroom/README.md"
+        if postgresql:
+            run.record(what, BLOCKED, f"{why}. CI job `django`")
+        else:
+            run.not_here(what, why, "CI job `django`")
 
 
 def nsh_check(run, folder, env):
@@ -123,45 +95,87 @@ def nsh_check(run, folder, env):
         run.record(f"{name}: types", BLOCKED, "nsh couldn't download TypeScript and went on without. Set NSH_TSC to a tsc")
 
 
+def able(run, doctor, what, *needs):
+    gone = [problem for need in needs if (problem := getattr(doctor, f"need_{need}")())]
+    return not gone or run.record(what, BLOCKED, "; ".join(gone))
+
+
+def ours():
+    return targets.environment() | {"CARGO_TARGET_DIR": str(ROOT / "target")}
+
+
+def core(run, doctor, fast=False):
+    """The Rust core. Mirrors the CI job `core`. It needs neither NSH nor a platform's tools."""
+    if not able(run, doctor, "the Rust core", "rust", "lints"):
+        return
+    env = ours()
+    run.step("cargo fmt", ["cargo", "fmt", "--all", "--check"], env=env)
+    run.step("clippy, core", ["cargo", "clippy", "-p", "fieldroom-core", "--all-targets", "--locked", "--", "-D", "warnings"], env=env)
+    run.step("tests, core", ["cargo", "test", "-p", "fieldroom-core", "--locked"], env=env)
+    if not fast and able(run, doctor, "the oldest Rust", "oldest_rust"):
+        oldest = re.search(r'rust-version = "([\d.]+)"', (ROOT / "Cargo.toml").read_text()).group(1)
+        run.step("the oldest Rust", ["cargo", f"+{oldest}", "check", "-p", "fieldroom-core", "--locked"], env=env)
+
+
+BRIDGE = ("rust", "lints", "nsh", *(["linux"] if targets.HOST == "linux" else []))  # What `bridge` needs.
+
+
+def bridge(run, doctor, apps, fast=False):
+    """The bridge to NSH, and the types of the screens."""
+    if not able(run, doctor, "the bridge to NSH", *BRIDGE):
+        return
+    env = ours()
+    if not fast:
+        run.step("clippy, workspace", ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"], env=env)
+    for one, folder in {"example": "examples/inspections", "a": "experiments/renderers/nsh"}.items():
+        if one in apps:
+            nsh_check(run, folder, env)
+
+
+def session(run, doctor):
+    """The rules of signing in, without an app. Mirrors the job `session` of platform-gates.yml, without Linux's own store."""
+    if not able(run, doctor, "the rules of signing in", "rust", "lints"):
+        return
+    folder, place = ROOT / "experiments/platform", LOCAL / "identity"
+    if not (place / "bin/python").exists() and not run.step("a Python for the identity service", ["python3", "-m", "venv", place]):
+        return
+    if not run.step("the identity service's packages", [place / "bin/python", "-m", "pip", "install", "-q", "-r", folder / "identity/requirements.txt"]):
+        return
+    env = {name: value for name, value in targets.environment().items() if name != "CARGO_TARGET_DIR"}
+    env["IDENTITY_PYTHON"] = str(place / "bin/python")
+    for name, command in {"cargo fmt, session": ["fmt", "--check"], "tests, session": ["test", "--locked"],
+                          "clippy, session": ["clippy", "--all-targets", "--all-features", "--locked", "--", "-D", "warnings"]}.items():
+        run.step(name, ["cargo", *command], cwd=folder / "session", env=env)
+
+
 def check(run, doctor, apps):
-    """The fast checks of the parts that some apps are made of. Mirrors the CI jobs `core` and `cores`."""
+    """The fast checks of the parts that some apps are made of. Mirrors the CI jobs `core` and `scenarios / cores`."""
     documents(run)
-    env = targets.environment()
     apps = set(apps)
-    ours = env | {"CARGO_TARGET_DIR": str(ROOT / "target")}
+    if apps & {"example", "a", "b"}:
+        core(run, doctor)
+    if apps & {"example", "a"}:
+        bridge(run, doctor, apps)
+    experiment(run, doctor, apps)
 
-    def able(what, *needs):
-        gone = [problem for need in needs if (problem := getattr(doctor, f"need_{need}")())]
-        return not gone or run.record(what, BLOCKED, "; ".join(gone))
 
-    if apps & {"example", "a", "b"} and able("the Rust core", "rust", "lints"):
-        run.step("cargo fmt", ["cargo", "fmt", "--all", "--check"], env=ours)
-        run.step("clippy, core", ["cargo", "clippy", "-p", "fieldroom-core", "--all-targets", "--locked", "--", "-D", "warnings"], env=ours)
-        run.step("tests, core", ["cargo", "test", "-p", "fieldroom-core", "--locked"], env=ours)
-        if able("the oldest Rust", "oldest_rust"):
-            oldest = re.search(r'rust-version = "([\d.]+)"', (ROOT / "Cargo.toml").read_text()).group(1)
-            run.step("the oldest Rust", ["cargo", f"+{oldest}", "check", "-p", "fieldroom-core", "--locked"], env=ours)
-    if apps & {"example", "a"} and able("the bridge to NSH", "rust", "lints", "nsh", *(["linux"] if targets.HOST == "linux" else [])):
-        run.step("clippy, workspace", ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"], env=ours)
-        for one, folder in {"example": "examples/inspections", "a": "experiments/renderers/nsh"}.items():
-            if one in apps:
-                nsh_check(run, folder, ours)
-
+def experiment(run, doctor, apps):
+    """What the experiment's apps are made of. For A it's the CI job `scenarios / cores`."""
     where = targets.EXPERIMENT
-    plain = {name: value for name, value in env.items() if name != "CARGO_TARGET_DIR"}
+    plain = {name: value for name, value in targets.environment().items() if name != "CARGO_TARGET_DIR"}
     answers = {}
-    if apps & {"a", "b"} and able("the experiment's Rust", "rust", "lints"):
+    if apps & {"a", "b"} and able(run, doctor, "the experiment's Rust", "rust", "lints"):
         run.step("clippy, experiment", ["cargo", "clippy", "--all-targets", "--locked", "--", "-D", "warnings"], cwd=where / "rust", env=plain)
         run.step("tests, experiment", ["cargo", "test", "--locked"], cwd=where / "rust", env=plain)
         if run.step("the offline program in Rust", ["cargo", "build", "--locked"], cwd=where / "rust", env=plain):
             answers["rust"] = [where / "rust/target/debug/commands"]
-    flutter = apps & {"b", "c"} and able("the Flutter parts", "flutter")
+    flutter = apps & {"b", "c"} and able(run, doctor, "the Flutter parts", "flutter")
     if flutter and "c" in apps:
         dart(run, "dart_core", where / "dart_core", plain)
         made = run.folder / "commands"
         if run.step("the offline program in Dart", ["dart", "build", "cli", "-t", "bin/commands.dart", "-o", made], cwd=where / "dart_core", env=plain):
             answers["dart"] = [made / "bundle/bin/commands"]
-    if flutter and "b" in apps and able("B's bridge", "bridge_rust"):
+    if flutter and "b" in apps and able(run, doctor, "B's bridge", "bridge_rust"):
         dart(run, "bridge", where / "bridge", plain)
     if flutter:
         ui = where / "flutter/ui"

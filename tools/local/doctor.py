@@ -239,6 +239,25 @@ class Doctor:
             needs += ["emulator_parts", "virtualization"] if installed else []
         return [problem for need in needs if (problem := getattr(self, f"need_{need}")())]
 
+    def report_lanes(self, run, lanes):
+        """What some lanes of the plan need, and nothing about the others. `lanes` has the app and platform of each, or None."""
+        if not lanes:
+            run.record("documents", "pass", "nothing else is needed for this change")
+        for lane, app in lanes.items():
+            if app and (why := targets.unsupported(app[1])):
+                run.record(lane, "unsupported", f"{why}. {targets.lane_job(lane)}")
+                continue
+            if app:
+                gone = self.missing(app[1], app[0], installed=True)
+            else:
+                needs = {"django": ["uv"], "core": ["rust", "lints", "oldest_rust"]}.get(lane, ["rust", "lints"])
+                gone = [problem for need in ["python", *needs] if (problem := getattr(self, f"need_{need}")())]
+            run.record(lane, "blocked" if gone else "pass", "; ".join(gone))
+            if lane == "django" and os.environ.get("FIELDROOM_DB") != "postgresql":
+                run.note("django: for the tests on PostgreSQL, FIELDROOM_DB has to name it, see django-fieldroom/README.md")
+            if lane in ("gates/macos", "gates/android"):
+                run.note(f"{lane}: by hand only, experiments/platform/README.md says what else it needs")
+
     def report(self, run, platforms, candidates, asked):
         """The platforms that were asked for have to be ready. Of the others it's only said."""
         def line(name, *command):

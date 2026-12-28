@@ -26,11 +26,13 @@ jobs:
         with:
           persist-credentials: false
       # What was built from the same sources is used again, with the build id it has.
+      # Not in a full run, which builds it again.
       - id: package
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out
-          key: renderer-android-a-${{ hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**') }}
+          key: renderer-android-a-${{ hashFiles('Cargo.*', 'crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**') }}
       - if: steps.package.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install stable --profile minimal && rustup default stable
@@ -41,14 +43,18 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.1" > /dev/null
-      - id: cache
+      - id: rust
         if: steps.package.outputs.cache-hit != 'true'
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # The example's, from ci.yml, which has the same NSH. This job saves none of its own.
+      - if: steps.package.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             target
-          key: renderers-a-android-${{ hashFiles('Cargo.lock', 'experiments/renderers/nsh/nsh.lock', 'scripts/install-nsh.sh') }}
+          key: android-tests-v2-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', 'examples/**/nsh.lock', 'scripts/install-nsh.sh') }}
+          restore-keys: android-tests-v2-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
       - name: Build
         if: steps.package.outputs.cache-hit != 'true'
         run: |
@@ -59,14 +65,7 @@ jobs:
           done
       - name: What is in the package
         run: python3 tests/contents.py "$GITHUB_WORKSPACE"/out/*
-      - if: steps.package.outputs.cache-hit != 'true' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - if: steps.package.outputs.cache-hit != 'true'
+      - if: steps.package.outputs.cache-primary-key && steps.package.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out

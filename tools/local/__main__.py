@@ -2,34 +2,47 @@
 """
 The local workflow of docs/local-verification.md. `make` calls it, and it works without make.
 
-    python3 tools/local <doctor|tools|check|build-all|test-installed|verify|benchmark|compare> [--platform macos] [--candidate "a b"]
+    python3 tools/local <plan|fast|verify-changed|documents|doctor|tools|check|build-all|test-installed|verify|benchmark|compare>
 """
 
 import argparse
+import json
 import sys
 
 import apps
 import checks
 import compare
+import plan
 import targets
 from doctor import Doctor
-from steps import FAIL, LOCAL, PASS, ROOT, Run
+from steps import BLOCKED, FAIL, LOCAL, PASS, ROOT, UNSUPPORTED, UNTESTED, Run
 
 
+COMMANDS = ("plan", "fast", "verify-changed", "documents", "doctor", "tools", "check", "build-all", "test-installed", "verify", "benchmark", "compare")
+PLANNED = ("plan", "fast", "verify-changed")  # They follow the plan, and nothing else.
 DEFAULTS = {"compare": targets.COMPARED, "benchmark": ("a",)}  # The others take what's maintained.
 
 
 def parse(arguments):
     parser = argparse.ArgumentParser(prog="python3 tools/local", description="Build, test and measure Fieldroom on this machine.")
-    parser.add_argument("command", choices=["doctor", "tools", "check", "build-all", "test-installed", "verify", "benchmark", "compare"])
+    parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--platform", default="", help="linux, macos or android. Several with spaces. By default this machine's")
     parser.add_argument("--candidate", default="", help="example or a. Several with spaces")
     parser.add_argument("--scenarios", default="", help="only these of the experiment's scenarios, as R02 R08")
-    parser.add_argument("--base", default="origin/main", help="verify: what this branch is compared with to see what changed")
+    parser.add_argument("--base", default="origin/main", help="plan, fast, verify: what this branch is compared with to see what changed")
+    parser.add_argument("--full", action="store_true", help="plan, fast, verify: as if everything had changed")
+    parser.add_argument("--json", action="store_true", help="plan: for a program")
+    parser.add_argument("--scope", default="", help="doctor: only what these lanes of the plan need, as core or scenarios/macos, or `changed`")
     parser.add_argument("--trials", type=int, default=5, help="benchmark, compare: measured trials for each candidate")
     parser.add_argument("--builds", type=int, default=1, help="benchmark, compare: 0 leaves the build times out")
     parser.add_argument("--archived", action="store_true", help="also allow b and c, the Flutter clients of the closed study")
     options = parser.parse_args(arguments)
+    if options.command in PLANNED and (options.platform or options.candidate or options.scenarios):
+        parser.error(f"{options.command} follows the plan. `make verify` takes PLATFORM and CANDIDATE")
+    if options.scope and options.command != "doctor":
+        parser.error("only doctor takes a scope")
+    if options.scope != "changed" and (wrong := set(options.scope.split()) - set(plan.LANES)):
+        parser.error(f"no lane {' '.join(sorted(wrong))}, only `changed` or {' '.join(plan.LANES)}")
     options.platforms = options.platform.split() or [targets.HOST]
     options.candidates = options.candidate.split() or list(DEFAULTS.get(options.command, targets.MAINTAINED))
     if wrong := set(options.candidates) - set(targets.INPUTS):
@@ -62,19 +75,88 @@ def fresh(run, doctor, candidate, target):
     return targets.build(run, doctor, candidate, target)
 
 
+def lane_app(lane):
+    """The app and the platform of a lane that builds and uses one, or None."""
+    group, _, job = lane.rpartition("/")
+    return {"": ("example", job), "scenarios": ("a", job)}.get(group) if job in targets.PLATFORMS else None
+
+
+def show(run, chosen):
+    print("\n".join(chosen.lines()), flush=True)
+    (run.folder / "plan.json").write_text(json.dumps(chosen.data(), indent=1) + "\n")
+
+
+def fast(run, doctor, options):
+    """The cheapest checks of what changed. No app is built or used, and it says what that leaves."""
+    chosen = plan.local(options.base, full=options.full)
+    show(run, chosen)
+    left = [lane for lane in chosen.lanes if lane not in ("core", "django", "scenarios/cores")]
+    checks.documents(run, tools=bool(chosen.full) or any(plan.route(file)[0] == tuple(plan.LANES) for file in chosen.files))
+    if "core" in chosen.lanes:
+        checks.core(run, doctor, fast=True)
+    if "django" in chosen.lanes:
+        checks.django(run, doctor, fast=True)
+    if "scenarios/cores" in chosen.lanes:
+        checks.experiment(run, doctor, {"a"})
+    if chosen.apps:
+        if gone := [problem for need in checks.BRIDGE if (problem := getattr(doctor, f"need_{need}")())]:
+            run.not_here("the types of the screens", "; ".join(gone), "`make verify-changed`")
+        else:
+            checks.bridge(run, doctor, chosen.apps, fast=True)
+    for lane, what in {"core": "the oldest Rust", "django": "the newest Django, and PostgreSQL"}.items():
+        if lane in chosen.lanes:
+            run.not_here(what, "too slow for `fast`", f"`make verify-changed`, or {targets.lane_job(lane)}")
+    for lane in left:
+        run.not_here(plan.LANES[lane], "too slow for `fast`", f"`make verify-changed`, or {targets.lane_job(lane)}")
+
+
+def verify_changed(run, doctor, options):
+    """All of the plan. What this machine can't do is said, and then it isn't a pass."""
+    chosen = plan.local(options.base, full=options.full)
+    show(run, chosen)
+    checks.documents(run)
+    if "core" in chosen.lanes:
+        checks.core(run, doctor)
+    if "django" in chosen.lanes:
+        checks.django(run, doctor, postgresql=True)
+    if "scenarios/cores" in chosen.lanes:
+        checks.experiment(run, doctor, {"a"})
+    if "gates/session" in chosen.lanes:
+        checks.session(run, doctor)
+    if chosen.apps:
+        checks.bridge(run, doctor, chosen.apps)
+    for lane in chosen.lanes:
+        what, job = plan.LANES[lane], targets.lane_job(lane)
+        if lane in ("gates/macos", "gates/android"):
+            run.record(what, UNTESTED, f"it has no command here, experiments/platform/README.md says how by hand. {job}")
+        elif app := lane_app(lane):
+            candidate, target = app
+            if why := targets.unsupported(target):
+                run.record(what, UNSUPPORTED, f"{why}. {job}")
+            elif gone := doctor.missing(target, candidate, installed=True):
+                run.record(what, BLOCKED, f"{'; '.join(gone)}. {job}")
+            elif made := fresh(run, doctor, candidate, target):
+                apps.test(run, doctor, made)
+
+
 def verify(run, doctor, options):
     if options.candidate:
         reached = options.candidates
     else:
-        files = checks.changed(options.base)
-        reached = checks.reached(files)
-        print(f"{len(files)} files differ from {options.base}. They reach: {', '.join(reached) or 'no app'}")
-        if checks.reaches_django(files):
+        chosen = plan.local(options.base, full=options.full)
+        reached = chosen.apps
+        show(run, chosen)
+        if "django" in chosen.lanes:
             checks.django(run, doctor)
-        if any(file.startswith("experiments/platform/") for file in files):
-            run.not_here("the two platform proofs", "experiments/platform/README.md has their commands", "platform-gates.yml")
-    if not reached:
-        return checks.documents(run)
+        if set(plan.GATES) & set(chosen.lanes):
+            run.not_here("the two platform proofs", "experiments/platform/README.md has their commands", "CI jobs `gates / …`")
+        if not reached:
+            checks.documents(run)
+            if "core" in chosen.lanes:
+                checks.core(run, doctor)
+            if "scenarios/cores" in chosen.lanes:
+                checks.experiment(run, doctor, {"a"})
+            return None
     checks.check(run, doctor, reached)
     # What wasn't asked for by name is tested where it can be, and otherwise said to be missing.
     platforms = options.platform.split() or targets.PLATFORMS
@@ -93,9 +175,16 @@ def verify(run, doctor, options):
 
 def main(arguments):
     options = parse(arguments)
+    if options.command == "plan":
+        chosen = plan.local(options.base, full=options.full)
+        print(json.dumps(chosen.data(), indent=1) if options.json else "\n".join(chosen.lines()))
+        return 0
     run, doctor = Run(options.command, arguments[1:]), Doctor()
     try:
-        if options.command == "doctor":
+        if options.scope:
+            lanes = plan.local(options.base).lanes if options.scope == "changed" else options.scope.split()
+            doctor.report_lanes(run, {lane: lane_app(lane) for lane in lanes})
+        elif options.command == "doctor":
             doctor.report(run, options.platform.split() or targets.PLATFORMS, options.candidates, options.platforms)
         elif options.command == "tools":
             run.step("nsh", [ROOT / "scripts/install-nsh.sh", ROOT / ".nsh-dist"])
@@ -108,6 +197,12 @@ def main(arguments):
             if not options.candidate:
                 checks.django(run, doctor)
             checks.check(run, doctor, options.candidates)
+        elif options.command == "documents":
+            checks.documents(run)
+        elif options.command == "fast":
+            fast(run, doctor, options)
+        elif options.command == "verify-changed":
+            verify_changed(run, doctor, options)
         elif options.command == "verify":
             verify(run, doctor, options)
         elif options.command in ("benchmark", "compare"):

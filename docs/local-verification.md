@@ -7,23 +7,58 @@ independently, on machines that you may not have. Nothing here is part of Fieldr
 ## Every day
 
 ```sh
-make doctor     # what this machine can build, and what's missing
-make tools      # the pinned nsh, into this checkout
-make verify     # before a push: what your change reaches, and nothing else
+make fast                          # while you work: the cheapest checks of what you changed
+make verify-changed                # before a push: all that your change needs, as far as this machine can
+git push                           # then the job `result` of the pull request says if the rest is fine
 ```
 
-`make verify` looks at what differs from `origin/main`, committed or not. On a branch that stands on another one, name that one:
-`make verify BASE=origin/the-other-branch`.
+The first time, `make tools` puts the pinned nsh into this checkout. `make doctor SCOPE=changed` says what's missing for what you changed, and nothing about the
+rest: for a change to Django you need no Mac, no nsh and no Android.
 
-| You changed | It runs |
+| Command | What it does |
 |---|---|
-| Documents, or `tools/local` | Links, the table of CI jobs below, and the tools' own tests |
-| The Django package, its example project, or the protocol | Its lints and tests, on the oldest and the newest Django. It needs [uv](https://docs.astral.sh/uv/) |
-| One client | Its lints and tests, its build, and the installed app |
-| `crates/`, or something else that's shared | The same for every app that uses it |
-| A file that `REACH` in `tools/local/checks.py` doesn't know | Everything |
+| `make plan` | Says which checks your change needs and why, and runs nothing. `JSON=1` is for programs |
+| `make fast` | Lints and quick tests. It builds no app and opens no window, and lists what it left |
+| `make verify-changed` | The whole plan. A check that this machine can't do is `blocked`, `unsupported` or `untested`, names its CI job, and then the end is `INCOMPLETE` |
+| `make verify` | More: each app that your change reaches, on every platform that this machine has. `PLATFORM` and `CANDIDATE` choose others |
+| `make documents` | Links, the table of jobs below, the frozen archive, and the tests of these tools |
 
-While you're working, run less:
+All of them compare with `origin/main`: commits, what's staged, what isn't, and new files. On a branch that stands on another one, name that one:
+`make fast BASE=origin/the-other-branch`. `FULL=1` checks as if everything had changed.
+
+For the Django package, `make verify-changed` also wants [PostgreSQL](../django-fieldroom/README.md#test), with `FIELDROOM_DB=postgresql`. Without, it runs the rest and
+says `INCOMPLETE`, because only PostgreSQL shows what happens when two commands meet.
+
+## Which change needs what
+
+`ROUTES` in [`tools/local/plan.py`](../tools/local/plan.py) decides it, for `make` and for CI alike. There's no second list. The first line that fits a file counts, and several
+files need all of theirs together. A moved file counts at its old and its new place.
+
+| You changed | It needs, besides `documents` |
+|---|---|
+| Prose, or the archived clients | Nothing |
+| The Django package or its example project | `django` |
+| `protocol/` | `django`, `core` |
+| Only the tests of `fieldroom-core` | `core` |
+| Other code in `crates/`, `Cargo.toml` or `Cargo.lock` | `core`, the example on all three platforms, A on macOS and Android |
+| `scripts/install-nsh.sh`, or the shared controls in `examples/inspections/src/ui` | The same without `core`, and the platform proofs on macOS and Android |
+| The example's screens, or its other files | The example on all three platforms. For `src`, also A |
+| One platform's driver or adapter | That platform's jobs that use it |
+| `experiments/renderers`, `experiments/platform` | `scenarios`, or `gates` |
+| `tools/local`, `Makefile`, `.github` | Everything |
+| **A file that no route knows** | **Everything** |
+
+Everything is also the answer if the history to compare with is missing, or the event can't be read. If the planner itself breaks, `result` fails.
+
+**Why the core still needs three platforms.** All of its code opens or writes the store, and the platforms differ in that. Once it has a module that does
+neither, such as one that only reads the protocol, give that file a route of its own with only `core`. That's the smallest safe step.
+
+**Why Django needs no app.** No client talks to `django-fieldroom` yet. What they'll share is `protocol/`, and the server's tests compare its answers with those examples, so
+a change on the wire has to change them too. Once an app reads them, its lanes belong in the route of `protocol/`.
+
+**New code needs a route.** Add a line to `ROUTES` and a case to `tools/local/test_plan.py` in the same pull request. A test fails for a file that no route knows.
+
+## Less, or something else
 
 ```sh
 make check CANDIDATE=example                               # formats, lints and fast tests, with the Rust core
@@ -92,23 +127,50 @@ newer. If your `JAVA_HOME` is an older one, leave it and link the other for this
 Everything is in `.local/`, which Git ignores, and in the ignored output folders of the builds. Delete `.local/runs` and
 `.local/artifacts` whenever you like. It never clears the shared caches of Cargo or Gradle. Gradle and `adb` leave a process in the background, as they always do.
 
-## Which CI job is which command
+## CI
 
-A job without a row here fails `make check`.
+`ci.yml` starts for every pull request and every push to `main`. Its job `plan` runs the planner, the jobs that it chose run, and **`result` compares the two**: it
+fails if a chosen job failed, was cancelled, was skipped or is missing, and if one ran that wasn't chosen. The other workflows are called by it. The summary of a
+run has the plan with its reasons, and what each job did.
+
+`main` has no required checks today. If you want one, require `result` and only that: the others are skipped when a change doesn't need them, and GitHub counts a skipped
+job as passed.
+
+Every night, and with **Run workflow** on the CI page, everything runs, on the tested commit's own sources: all platforms, the scenarios, both platform proofs, and the whole server and core.
+Nothing cancels such a run. A failure there names its commit in the summary.
+
+**If you don't trust the plan,** set the repository variable `FIELDROOM_CI_FULL` to `1`, under Settings > Secrets and variables > Actions > Variables. Every run is then a full one, without a change
+of code. For one branch, use **Run workflow** with that branch. Here it's `FULL=1`.
+
+**To repeat a job that failed,** find its row below. `python3 tools/local plan --base <the commit it compared with>` shows the same plan.
+
+**Caches.** The builds of NSH are only saved on `main`, and every branch starts from them. GitHub keeps 10 GB, and the five of them are about 8 GB, so one more kind of cache pushes another one out. A
+branch that changes a lockfile builds what's new in each run.
+
+`python3 tools/local/ci_times.py` shows how long past pull requests took. [The first measurements](milestones/1-faster-checks.md) are the baseline.
+
+### Which job is which command
+
+A job without a row here fails `make documents`.
 
 | Workflow | Job | Here | Only in CI |
 |---|---|---|---|
+| `ci.yml` | `plan` | `make plan` | |
+| `ci.yml` | `documents` | `make documents` | |
 | `ci.yml` | `core` | `make check CANDIDATE=example` | |
-| `ci.yml` | `django` | `make verify` after a change to it, or `make check`. With [`FIELDROOM_DB=postgresql`](../django-fieldroom/README.md#test) also the tests of commands that meet | |
+| `ci.yml` | `django` | `make verify-changed` after a change to it, or `make check`. With [`FIELDROOM_DB=postgresql`](../django-fieldroom/README.md#test) also the tests of commands that meet | |
 | `ci.yml` | `linux` | On Linux, `make check` and `make test-installed` with `CANDIDATE=example` | From a Mac, all of it: it needs GTK and a virtual display |
 | `ci.yml` | `macos` | On a Mac, `make test-installed CANDIDATE=example` | From Linux, all of it. Always: macOS 15 and a fresh account |
 | `ci.yml` | `android` | `make test-installed CANDIDATE=example PLATFORM=android` | The package for the other processor: x86-64 from a Mac, `arm64` from Linux |
+| `ci.yml` | `scenarios` | The rows of `renderers.yml` | |
+| `ci.yml` | `gates` | The rows of `platform-gates.yml` | |
+| `ci.yml` | `result` | `make verify-changed` ends the same way | What the other jobs did |
 | `renderers.yml` | `cores` | `make check CANDIDATE=a` | |
 | `renderers.yml` | `android` | The two rows below | |
 | `renderers.yml` | `macos` | On a Mac, `make benchmark BUILDS=0` | From Linux, all of it |
 | `renderers-android.yml` | `build` | `make build-all CANDIDATE=a PLATFORM=android` | The other processor |
 | `renderers-android.yml` | `installed` | `make benchmark PLATFORM=android BUILDS=0` | |
-| `platform-gates.yml` | `session` | `cargo test` in `experiments/platform/session` | |
+| `platform-gates.yml` | `session` | `make verify-changed` after a change to `experiments/platform` | Linux's own store |
 | `platform-gates.yml` | `macos` | On a Mac, [by hand](../experiments/platform/README.md) | From Linux, all of it. Always: a locked keychain, because that one can be thrown away |
 | `platform-gates.yml` | `android` | [By hand](../experiments/platform/README.md), with an emulator | The package for the other processor |
 
@@ -117,9 +179,9 @@ A job without a row here fails `make check`.
 ```
 Local verification
 - Revision: <commit>, clean or not
-- Command and machine: make verify, macOS 15 on Apple silicon
+- Command and machine: make verify-changed, macOS 15 on Apple silicon
 - Result: <the last line, and what failed>
-- Not checked here: <the NOT HERE lines>, and the job for each
+- Not checked here: <the lines that aren't PASS>, and the job for each
 - CI: pending, passed or failed
 ```
 
@@ -129,4 +191,5 @@ One line is enough for a small change.
 
 `tools/local` calls the scripts that were there already: `scripts/install-nsh.sh`, the installed-app tests of the example, and the experiment's
 `build.sh`, `installed.py`, `build_times.py` and `offline.py`. Versions are read from where they're pinned. If you add an app or change a command
-of CI, change `INPUTS` in `targets.py`, `REACH` in `checks.py` and the table above in the same pull request.
+of CI, change `INPUTS` in `targets.py`, `LANES` and `ROUTES` in `plan.py`, and the tables above in the same pull request. Workflows are checked with
+[actionlint](https://github.com/rhysd/actionlint). Version 1.7.12 doesn't know [`jobs.<id>.result`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#jobs-context) and says so six times.

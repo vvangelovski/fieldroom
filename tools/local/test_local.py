@@ -240,32 +240,6 @@ class InstalledApps(Case):
 
 
 class Checks(Case):
-    def test_what_a_change_reaches(self):
-        for files, wanted in {
-            ("README.md", "docs/adr/README.md"): [],
-            ("crates/fieldroom-core/src/drafts.rs",): ["example", "a"],
-            ("experiments/renderers/dart_core/lib/src/drafts.dart", "experiments/renderers/flutter/ui/lib/src/app.dart"): [],
-            ("experiments/renderers/archive/README.md", "experiments/renderers/install-flutter.sh"): [],
-            ("experiments/renderers/tests/scenarios.py",): ["a"],
-            ("examples/inspections/src/ui/index.tsx",): ["example", "a"],
-            ("examples/inspections/App.tsx",): ["example"],
-            ("experiments/renderers/nsh/App.tsx", "README.md"): ["a"],
-            ("django-fieldroom/src/fieldroom/sites.py", "examples/inspections-server/manage.py"): [],
-            ("something/new.py",): ["example", "a"],
-        }.items():
-            self.assertEqual(checks.reached(files), wanted, files)
-
-    def test_what_reaches_the_django_package(self):
-        for file, wanted in {
-            "django-fieldroom/src/fieldroom/sites.py": True,
-            "examples/inspections-server/jobs/models.py": True,
-            "scripts/test-django.sh": True,
-            "protocol/v1/errors.json": True,
-            "django-fieldroom/README.md": False,
-            "examples/inspections/App.tsx": False,
-        }.items():
-            self.assertEqual(checks.reaches_django([file]), wanted, file)
-
     def test_links_and_jobs(self):
         self.write("a.md", "[fine](file.txt#part) [gone](gone.md) [web](https://example.com)\n```\n[code](x)\n```\n")
         self.assertEqual(checks.broken_links(self.root), ["a.md: gone.md"])
@@ -326,6 +300,15 @@ class AskingMacOS(unittest.TestCase):
 
 
 class Prerequisites(unittest.TestCase):
+    def test_a_scope_asks_only_for_its_own(self):
+        asked, run = Doctor(), mock.Mock()
+        with mock.patch("doctor.ask", side_effect=lambda *command, **_: "uv 1" if command[0] == "uv" else None), \
+                mock.patch("targets.android_sdk", return_value=None):
+            asked.report_lanes(run, {"django": None, "core": None, "android": ("example", "android")})
+        said = {call.args[0]: call.args[1] for call in run.record.call_args_list}
+        self.assertEqual((said["django"], said["core"]), ("pass", "blocked"))
+        self.assertNotEqual(said["android"], "pass")
+
     def test_each_is_named_with_what_to_do(self):
         asked = Doctor()
         with mock.patch("doctor.ask", return_value=None), mock.patch("targets.android_sdk", return_value=None):

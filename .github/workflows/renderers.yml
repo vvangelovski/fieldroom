@@ -1,29 +1,25 @@
 # The scenarios of experiments/renderers on the NSH client, A, on macOS and Android: more than ci.yml asks
-# of the example. It runs when something changed that A is made of. The Flutter clients of the closed study
-# aren't built here. Their workflows are in experiments/renderers/archive.
+# of the example. ci.yml calls it with the plan's lanes, and by hand it runs them all. The Flutter clients of the closed
+# study aren't built here. Their workflows are in experiments/renderers/archive.
 name: NSH scenarios
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "crates/**"
-      - "Cargo.*"
-      - "scripts/install-nsh.sh"
-      - "examples/inspections/src/**"
-      - "experiments/renderers/build.sh"
-      - "experiments/renderers/fixtures/**"
-      - "experiments/renderers/nsh/**"
-      - "experiments/renderers/rust/**"
-      - "experiments/renderers/server/**"
-      - "experiments/renderers/tests/**"
-      - "!**/*.md"
-      - ".github/workflows/renderers*.yml"
+  workflow_call:
+    inputs:
+      lanes:
+        description: What tools/local/plan.py chose, as JSON. Without it, everything runs
+        type: string
+        required: true
+    outputs: # For the job `result` of ci.yml.
+      cores:
+        value: ${{ jobs.cores.result }}
+      android:
+        value: ${{ jobs.android.result }}
+      macos:
+        value: ${{ jobs.macos.result }}
 permissions:
   contents: read
   actions: read # To hand the packages from one job to the next.
-concurrency:
-  group: renderers-all-${{ github.ref }}
-  cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: "0"
 defaults:
@@ -32,6 +28,7 @@ defaults:
 jobs:
   # What needs no installed app: the cores with their stores, and the offline command.
   cores:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"scenarios/cores"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -43,9 +40,11 @@ jobs:
       - run: python3 tests/offline.py "$RUNNER_TEMP/offline-rust.json" rust/target/debug/commands
 
   android:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"scenarios/android"') }}
     uses: ./.github/workflows/renderers-android.yml
 
   macos:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"scenarios/macos"') }}
     runs-on: macos-15
     timeout-minutes: 75
     steps:
@@ -54,19 +53,34 @@ jobs:
           persist-credentials: false
       - run: swiftc -typecheck tests/device_macos.swift
       # What was built from the same sources is used again, with the build id it has.
+      # Not in a full run, which builds it again.
       - id: nsh
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/a.tar
-          key: renderer-macos-nsh-${{ hashFiles('crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**') }}
-      - name: Build A
+          key: renderer-macos-nsh-${{ hashFiles('Cargo.*', 'crates/**', 'examples/inspections/src/**', 'scripts/install-nsh.sh', 'experiments/renderers/build.sh', 'experiments/renderers/nsh/**', 'experiments/renderers/rust/**') }}
+      - id: rust
         if: steps.nsh.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install stable --profile minimal && rustup default stable
+          echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # The example's, from ci.yml, which has the same NSH. This job saves none of its own.
+      - if: steps.nsh.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: macos-v2-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', 'examples/**/nsh.lock', 'scripts/install-nsh.sh') }}
+          restore-keys: macos-v2-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+      - name: Build A
+        if: steps.nsh.outputs.cache-hit != 'true'
+        run: |
           ../../scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
           export PATH="$RUNNER_TEMP/nsh/nsh/bin:$PATH" CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
           tests/pack.sh a "$GITHUB_WORKSPACE/out"
-      - if: steps.nsh.outputs.cache-hit != 'true'
+      - if: steps.nsh.outputs.cache-primary-key && steps.nsh.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/a.tar
