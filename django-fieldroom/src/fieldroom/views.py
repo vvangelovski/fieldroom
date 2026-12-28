@@ -8,8 +8,9 @@ from django.http import HttpResponseNotAllowed, JsonResponse
 from django.urls import path
 from django.views.decorators.csrf import csrf_exempt
 
+from .commands import find_receipt, run_command
 from .manifest import build_manifest
-from .protocol import ProtocolError
+from .protocol import ProtocolError, not_found, parse_command
 from .snapshots import build_snapshot
 
 
@@ -17,6 +18,12 @@ def get_urls(site):
     return [
         path("v1/manifest", _endpoint(site, "GET", manifest), name="manifest"),
         path("v1/resources/<str:key>", _endpoint(site, "GET", snapshot), name="snapshot"),
+        path(
+            "v1/resources/<str:key>/<path:record_id>/actions/<str:action_key>",
+            _endpoint(site, "POST", command),
+            name="command",
+        ),
+        path("v1/commands/<uuid:command_id>", _endpoint(site, "GET", receipt), name="receipt"),
     ]
 
 
@@ -34,9 +41,21 @@ def find_resource(site, key):
     raise not_found()
 
 
-def not_found():
-    # The same for what doesn't exist and for what's somebody else's.
-    return ProtocolError("not_found", "There's nothing here for you.")
+def command(site, request, key, record_id, action_key):
+    resource = find_resource(site, key)
+    action = next((one for one in resource.get_actions() if one.key == action_key), None)
+    if action is None:
+        raise not_found()
+    # A form on another website can't send this type, should a project go by a cookie after all.
+    if request.content_type != "application/json":
+        raise ProtocolError("malformed_request", "The Content-Type has to be application/json.")
+    return run_command(site, resource, action, record_id, parse_command(request.body), request).describe()
+
+
+def receipt(site, request, command_id):
+    if found := find_receipt(site, command_id, request):
+        return found.describe()
+    raise not_found()
 
 
 def _endpoint(site, method, view):

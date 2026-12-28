@@ -3,7 +3,7 @@
 What a server with `django-fieldroom` and a native app say to each other. The files in [`v1`](v1) are part of it: the server's tests
 read them, and so must the tests of whatever client is chosen. **None is chosen yet, so today only Python reads them.**
 
-The server answers the first two requests below, and not yet the others. It isn't frozen. That happens with the first release.
+It isn't frozen. That happens with the first release.
 
 ## Requests
 
@@ -49,6 +49,8 @@ left out, and so is its answer.
 - `not_found` for a receipt means that the command wasn't handled **yet**. It may still be on its way, so it isn't safe to give it up.
   [That needs a request of its own](../docs/design-review.md#an-uncertain-command-cant-be-given-up-by-asking-for-its-receipt), which comes
   with milestone 2.
+- A command that was refused has no receipt. Only what was done has one.
+- The `Content-Type` is `application/json`.
 - `action_version` is the version of the form that the person filled in, also if there's a newer one by now.
 
 ## Errors

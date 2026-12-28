@@ -96,7 +96,7 @@ A job without a row here fails `make check`.
 | Workflow | Job | Here | Only in CI |
 |---|---|---|---|
 | `ci.yml` | `core` | `make check CANDIDATE=example` | |
-| `ci.yml` | `django` | `make verify` after a change to it, or `make check` | |
+| `ci.yml` | `django` | `make verify` after a change to it, or `make check`. With [`FIELDROOM_DB=postgresql`](../django-fieldroom/README.md#test) also the tests of commands that meet | |
 | `ci.yml` | `linux` | On Linux, `make check` and `make test-installed` with `CANDIDATE=example` | From a Mac, all of it: it needs GTK and a virtual display |
 | `ci.yml` | `macos` | On a Mac, `make test-installed CANDIDATE=example` | From Linux, all of it. Always: macOS 15 and a fresh account |
 | `ci.yml` | `android` | `make test-installed CANDIDATE=example PLATFORM=android` | The package for the other processor: x86-64 from a Mac, `arm64` from Linux |

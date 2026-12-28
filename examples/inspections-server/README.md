@@ -14,4 +14,9 @@ uv venv && uv pip install -e ../../django-fieldroom
 
 curl -H "Authorization: Bearer development-ana" http://localhost:8000/fieldroom/v1/manifest
 curl -H "Authorization: Bearer development-ana" http://localhost:8000/fieldroom/v1/resources/jobs
+
+# An inspection of job 1. Send it twice: the second time only repeats the receipt.
+curl -H "Authorization: Bearer development-ana" -H "Content-Type: application/json" \
+  -d '{"command_id": "74f54bc7-a280-4f97-9da7-63d7d51908a8", "base_revision": "1", "action_version": 1, "answers": {"result": "pass"}}' \
+  http://localhost:8000/fieldroom/v1/resources/jobs/1/actions/inspect
 ```

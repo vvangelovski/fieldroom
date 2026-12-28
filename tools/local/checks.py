@@ -93,7 +93,13 @@ def django(run, doctor):
     run.step("ruff, Django", [*ruff, "check", *where])
     run.step("ruff format, Django", [*ruff, "format", "--check", *where])
     for python, version in DJANGO_VERSIONS:
-        run.step(f"tests, Django {version}", ["scripts/test-django.sh", python, version])
+        command = ["scripts/test-django.sh", python, version]
+        run.step(f"tests, Django {version}, SQLite", command, env=os.environ | {"FIELDROOM_DB": ""})
+        if os.environ.get("FIELDROOM_DB") == "postgresql":
+            run.step(f"tests, Django {version}, PostgreSQL", command)
+    if os.environ.get("FIELDROOM_DB") != "postgresql":
+        why = "FIELDROOM_DB doesn't name PostgreSQL, see django-fieldroom/README.md"
+        run.not_here("commands that meet, on PostgreSQL", why, "CI job `django`")
 
 
 def nsh_check(run, folder, env):
