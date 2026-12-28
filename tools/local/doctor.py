@@ -192,7 +192,7 @@ class Doctor:
         if said and int(said.group(1)) >= 17:
             return None
         found = f"Java is {'version ' + said.group(1) if said else 'missing'}, and Android needs a JDK, 17 or newer"
-        return f"{found}: install one, or set JAVA_HOME to it if it's there. On a Mac `/usr/libexec/java_home -V` lists them"
+        return f"{found}: install one, and link it for this checkout only with `ln -s <its JAVA_HOME> .local/jdk`"
 
     def emulator_parts(self):
         if gone := self._parts(EMULATOR_PARTS):

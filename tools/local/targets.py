@@ -64,6 +64,10 @@ def environment():
     if sdk := android_sdk():
         known["ANDROID_HOME"] = str(sdk)
         folders.append(sdk / "platform-tools")
+    if (LOCAL / "jdk").is_dir():
+        # Somebody's JAVA_HOME may be an older Java that their other projects need.
+        known["JAVA_HOME"] = str((LOCAL / "jdk").resolve())
+        folders.append(LOCAL / "jdk/bin")
     known["PATH"] = os.pathsep.join([*(str(folder) for folder in folders if folder.is_dir()), known.get("PATH", "")])
     known.setdefault("CARGO_INCREMENTAL", "0")  # As in CI.
     if HOST == "macos":

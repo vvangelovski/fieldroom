@@ -80,6 +80,9 @@ built, and the build's name with the one on the screen of a, b and c.
 It makes a virtual device of its own in `.local/avd`, without Google Play, starts it empty and ends it. It refuses to run while a phone or another emulator
 is connected, because the drivers use the device they find and erase apps on it. On Apple silicon the emulator and the packages are `arm64`.
 
+It wants the Android SDK in `~/Library/Android/sdk` or `ANDROID_HOME`, with the parts that `make doctor PLATFORM=android` names, and a JDK, 17 or
+newer. If your `JAVA_HOME` is an older one, leave it and link the other for this checkout: `ln -s <its JAVA_HOME> .local/jdk`.
+
 ## What it leaves behind
 
 Everything is in `.local/`, which Git ignores, and in the ignored output folders of the builds. Delete `.local/runs` and
