@@ -91,7 +91,7 @@ def fast(run, doctor, options):
     chosen = plan.local(options.base, full=options.full)
     show(run, chosen)
     left = [lane for lane in chosen.lanes if lane not in ("core", "django", "scenarios/cores")]
-    checks.documents(run, tools=bool(chosen.full) or any(plan.route(file)[0] == tuple(plan.LANES) for file in chosen.files))
+    checks.documents(run, tools=bool(chosen.full) or any(plan.route(file)[0] == tuple(plan.LANES) or file.startswith("tools/") for file in chosen.files))
     if "core" in chosen.lanes:
         checks.core(run, doctor, fast=True)
     if "django" in chosen.lanes:

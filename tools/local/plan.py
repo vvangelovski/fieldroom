@@ -39,8 +39,18 @@ SCENARIOS = ("scenarios/cores", *A)
 GATES = ("gates/session", "gates/macos", "gates/android")
 APPS = (*NATIVE, *A)
 
+# What needs a Mac, and how to repeat it on one. GitHub's Macs are scarce, so a plan says for which file it asks for one.
+MAC = {
+    "macos": "make test-installed CANDIDATE=example",
+    "scenarios/macos": "make test-installed CANDIDATE=a",
+    "gates/macos": "by hand, as experiments/platform/README.md says",
+}
+
 # The first that fits decides. A new folder needs a line here: test_plan.py fails for a file that none knows.
 ROUTES = [
+    # Two tools that no check runs. test_plan.py fails if a workflow or another file here begins to use one.
+    (r"tools/local/ci_times\.py$", (), "it only reports past runs"),
+    (r"experiments/platform/tests/by_hand\.py$", (), "only a person runs it"),
     # How things are checked. A mistake here could hide any other.
     (r"\.github/|Makefile$|tools/local/", tuple(LANES), "how changes are checked"),
     # What both sides read. No screen, store or sign-in depends on it yet. When one does, its lanes belong here.
@@ -50,8 +60,9 @@ ROUTES = [
     # Prose. Only these kinds of files, so that something that runs doesn't get by in `docs`.
     (r".*\.md$|LICENSE$|\.gitignore$|docs/.*\.(jpg|png|svg)$|docs/milestones/0-renderer-comparison/", (), "prose or a closed study's evidence"),
     (r"experiments/renderers/(archive/|bridge/|dart_core/|flutter/|install-flutter\.sh$|change-cost/)", (), "archived, and `documents` checks that it's frozen"),
-    # The device's core. All of its code opens or writes the store today, and the platforms differ in that. A module that
-    # does neither can get a line of its own above, with only `core`.
+    # The device's core. Its portable part has no `std` and no SQLite, and tests/boundary.rs refuses code for one platform there, so
+    # `core` shows on Linux what it does everywhere. The rest opens or writes the store, and the platforms differ in that.
+    (r"crates/fieldroom-core/src/portable/.+\.rs$", ("core",), "decisions that are the same on every platform"),
     (r"crates/fieldroom-core/tests/", ("core",), "tests that need no platform"),
     (r"crates/fieldroom-(core|nsh)/|Cargo\.(toml|lock)$", ("core", *APPS), "a part of every app"),
     (r"scripts/install-nsh\.sh$", (*APPS, "gates/macos", "gates/android"), "the pinned NSH"),
@@ -91,8 +102,22 @@ class Plan:
         """The apps that the change is a part of, by the names that `tools/local` has for them."""
         return [app for app, lanes in {"example": NATIVE, "a": A}.items() if set(lanes) & set(self.lanes)]
 
+    @property
+    def mac(self):
+        """For each job that needs a Mac: every file that asks for it, or why everything is checked."""
+        return {lane: self.why[lane] for lane in MAC if lane in self.why}
+
+    def mac_lines(self):
+        if not self.mac:
+            yield "No job needs a Mac."
+            return
+        yield f"{len(self.mac)} of {len(MAC)} jobs need a Mac:"
+        for lane, reasons in self.mac.items():
+            yield f"  {lane}, because of {'; '.join(reasons[:3])}{f'; and {len(reasons) - 3} more' if len(reasons) > 3 else ''}"
+            yield f"    {LANES[lane]}. On a Mac: {MAC[lane]}"
+
     def data(self):
-        return {"base": self.base, "full": self.full, "files": self.files, "lanes": self.lanes, "why": self.why,
+        return {"base": self.base, "full": self.full, "files": self.files, "lanes": self.lanes, "why": self.why, "mac": self.mac,
                 "left_out": [lane for lane in LANES if lane not in self.why]}
 
     def lines(self):
@@ -106,6 +131,7 @@ class Plan:
                 yield f"  RUN   {lane:<18} {reasons[0]}{more}"
             else:
                 yield f"  -     {lane:<18} nothing that it checks changed"
+        yield from self.mac_lines()
 
 
 def route(file):
@@ -196,13 +222,18 @@ def judge(needs, name):
             raise ValueError(lanes)
     except (KeyError, TypeError, ValueError) as error:
         return {}, [f"the plan can't be read: {type(error).__name__}: {error}"]
-    problems = []
+    # If GitHub finds no machine for one job of a called workflow, it gives the results of none.
+    silent = {group: needs[group]["result"] for group in {lane.split("/")[0] for lane in lanes if "/" in lane}
+              if needs.get(group, {}).get("result", "missing") not in ("success", "skipped", "missing") and not needs[group].get("outputs")}
+    problems = [f"{group} says {said}, and GitHub gave no result for any of its jobs. The run's page has them" for group, said in sorted(silent.items())]
     if name not in ("pull_request", "push") and set(lanes) != set(LANES):
         problems.append(f"{name} has to check everything, and the plan doesn't")
     found = {ALWAYS: (True, outcome(ALWAYS, needs))}
     found |= {lane: (lane in lanes, outcome(lane, needs)) for lane in LANES}
     for lane, (chosen, said) in found.items():
-        if said != ("success" if chosen else "skipped"):
+        if lane.split("/")[0] in silent:
+            found[lane] = (chosen, "not given")
+        elif said != ("success" if chosen else "skipped"):
             problems.append(f"{lane} was {'chosen' if chosen else 'not chosen'}, and its job says {said}")
     known = {"plan", *(lane.split("/")[0] for lane in found)}
     for job in sorted(set(needs) | known):
@@ -237,6 +268,7 @@ def main(command):
         print("\n".join(cell(line) for line in plan.lines()))
         table = ["## The plan", "", f"Compared: {cell(plan.base)}, {len(plan.files)} files. {cell(plan.full)}", "", "| Job | Why |", "|---|---|"]
         table += [f"| {lane} | {cell(plan.why[lane][0]) if lane in plan.why else '*left out*'} |" for lane in LANES]
+        table += ["", *(f"{'-' if line.startswith('  ') else ''} {cell(line.strip())}".strip() for line in plan.mac_lines())]
         write("GITHUB_STEP_SUMMARY", "\n".join(table))
         write("GITHUB_OUTPUT", f"lanes={json.dumps(plan.lanes)}")
         return 0
