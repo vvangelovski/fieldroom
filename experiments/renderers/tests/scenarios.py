@@ -179,6 +179,7 @@ def r05(app, server, picture):
     app.tap("Close inspection")
     observers(0)
     app.tap("Open inspection")
+    app.see_notes()  # The buttons are elsewhere before that, and the next press would hit a choice.
     observers(1)
     app.tap("Test tools")
     observers(0)

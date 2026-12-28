@@ -1,48 +1,3 @@
-diff --git a/experiments/renderers/fixtures/G.json b/experiments/renderers/fixtures/G.json
-new file mode 100644
-index 0000000..d3e05ad
---- /dev/null
-+++ b/experiments/renderers/fixtures/G.json
-@@ -0,0 +1,39 @@
-+{
-+  "format": 1,
-+  "revision": "G",
-+  "resource": "jobs",
-+  "operation": "inspect",
-+  "operation_version": 1,
-+  "title": "Equipment inspection",
-+  "fields": [
-+    {
-+      "key": "result",
-+      "kind": "choice",
-+      "label": "Result",
-+      "required": true,
-+      "options": [
-+        {
-+          "value": "pass",
-+          "label": "Pass"
-+        },
-+        {
-+          "value": "repair",
-+          "label": "Needs repair"
-+        }
-+      ]
-+    },
-+    {
-+      "key": "notes",
-+      "kind": "text",
-+      "label": "Notes",
-+      "required": false,
-+      "max_length": 1000
-+    },
-+    {
-+      "key": "locked",
-+      "kind": "check",
-+      "label": "Power locked out",
-+      "required": true
-+    }
-+  ]
-+}
 diff --git a/experiments/renderers/flutter/api/lib/renderer_api.dart b/experiments/renderers/flutter/api/lib/renderer_api.dart
 index 36989d6..4b07f68 100644
 --- a/experiments/renderers/flutter/api/lib/renderer_api.dart
@@ -93,7 +48,7 @@ index e4b4661..77ce6be 100644
              },
            ),
 diff --git a/experiments/renderers/nsh/src/Inspection.tsx b/experiments/renderers/nsh/src/Inspection.tsx
-index e6a7113..d47b97f 100644
+index be7d5f6..38fe66b 100644
 --- a/experiments/renderers/nsh/src/Inspection.tsx
 +++ b/experiments/renderers/nsh/src/Inspection.tsx
 @@ -3,6 +3,7 @@
@@ -153,10 +108,10 @@ index 111232c..a58e223 100644
      "radio group": "group", "grouping": "group", "status bar": "text", "notification": "text",
  }
 diff --git a/experiments/renderers/tests/scenarios.py b/experiments/renderers/tests/scenarios.py
-index d9bf155..b20e77e 100644
+index 3f6bfd5..3cac0cc 100644
 --- a/experiments/renderers/tests/scenarios.py
 +++ b/experiments/renderers/tests/scenarios.py
-@@ -430,7 +430,26 @@ def offline(app, server, picture):
+@@ -456,7 +456,26 @@ def offline(app, server, picture):
      return "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server"
  
  
@@ -180,6 +135,51 @@ index d9bf155..b20e77e 100644
 +
  ALL = {
 +    "new control": new_control,
-     "R01": r01, "R02": r02, "R03": r03, "R04": r04, "R05": r05, "R06": r06, "R07": r07, "R08": r08,
+     "R01": r01, "R02": r02, "R03": r03, "R04": r04, "R04-long": r04_long, "R05": r05, "R06": r06, "R07": r07, "R08": r08,
      "R09": r09, "R10": r10, "R11": r11, "R12": r12, "R13": r13, "offline": offline,
  }
+diff --git a/experiments/renderers/fixtures/G.json b/experiments/renderers/fixtures/G.json
+new file mode 100644
+index 0000000..d3e05ad
+--- /dev/null
++++ b/experiments/renderers/fixtures/G.json
+@@ -0,0 +1,39 @@
++{
++  "format": 1,
++  "revision": "G",
++  "resource": "jobs",
++  "operation": "inspect",
++  "operation_version": 1,
++  "title": "Equipment inspection",
++  "fields": [
++    {
++      "key": "result",
++      "kind": "choice",
++      "label": "Result",
++      "required": true,
++      "options": [
++        {
++          "value": "pass",
++          "label": "Pass"
++        },
++        {
++          "value": "repair",
++          "label": "Needs repair"
++        }
++      ]
++    },
++    {
++      "key": "notes",
++      "kind": "text",
++      "label": "Notes",
++      "required": false,
++      "max_length": 1000
++    },
++    {
++      "key": "locked",
++      "kind": "check",
++      "label": "Power locked out",
++      "required": true
++    }
++  ]
++}
