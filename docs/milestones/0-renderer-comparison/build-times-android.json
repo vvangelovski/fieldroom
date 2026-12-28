@@ -1,0 +1,73 @@
+{
+ "machine": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+ "processors": 4,
+ "target": "android",
+ "seconds": {
+  "a": {
+   "first, with downloads": [
+    662.9
+   ],
+   "clean": [
+    654.0,
+    648.5,
+    647.9
+   ],
+   "a label changed": [
+    3.3,
+    3.3,
+    3.3,
+    3.4,
+    3.3
+   ],
+   "the core changed": [
+    209.4,
+    210.0,
+    209.8
+   ]
+  },
+  "b": {
+   "first, with downloads": [
+    254.3
+   ],
+   "clean": [
+    86.9,
+    83.9,
+    80.3
+   ],
+   "a label changed": [
+    33.0,
+    31.4,
+    31.1,
+    31.3,
+    32.0
+   ],
+   "the core changed": [
+    33.5,
+    7.4,
+    7.6
+   ]
+  },
+  "c": {
+   "first, with downloads": [
+    49.7
+   ],
+   "clean": [
+    42.9,
+    42.5,
+    41.6
+   ],
+   "a label changed": [
+    32.7,
+    32.6,
+    32.3,
+    32.1,
+    32.4
+   ],
+   "the core changed": [
+    32.9,
+    30.5,
+    29.7
+   ]
+  }
+ }
+}

@@ -1,0 +1,125 @@
+{
+ "platform": "android",
+ "candidate": "a",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 7.6
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 4325 was killed, process 4742 shows the same draft",
+   "seconds": 16.5
+  },
+  "R03": {
+   "result": "pass",
+   "observed": "Killed with a save waiting: kept 'Replace belt'. Killed at four other moments: kept [9, 9, 9, 9] of 9 characters more",
+   "seconds": 34.3
+  },
+  "R04": {
+   "result": "pass",
+   "observed": "The first read was late. Kept 'quick brown fox jumps' and the choice",
+   "seconds": 15.2
+  },
+  "R04-long": {
+   "result": "fail",
+   "why": "Failure: “Save again” doesn't help once the lock is gone: ['Can’t read the draft: the store failed: database is locked']",
+   "seconds": 22.7
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 6.4 ms",
+   "seconds": 6.2
+  },
+  "R06": {
+   "result": "pass",
+   "observed": "Nothing crossed over in three rounds, on the screen or in the store",
+   "seconds": 12.9
+  },
+  "R07": {
+   "result": "pass",
+   "observed": "Not saved: the store failed: database is locked",
+   "seconds": 29.7
+  },
+  "R08": {
+   "result": "pass",
+   "observed": {
+    "package_sha256": "9a4acc704e0a76f3b7df31a02d30e42ebb6bd167de11184f0c934682161bf7ac",
+    "build": "Build 52285642372-a",
+    "process": "8126",
+    "label": "Technician notes 964565",
+    "request": {
+     "path": "/definition",
+     "bytes": 477,
+     "sha256": "62f31c74ba93c087"
+    },
+    "refused": {
+     "E-duplicate": "Form C stays: the new form can't be used: two fields are called notes",
+     "E-malformed": "Form C stays: the new form can't be used: it isn't complete JSON",
+     "E-oversized": "Form C stays: the new form can't be used: it's larger than 65536 bytes"
+    }
+   },
+   "seconds": 19.2
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose. From the notes to closing: ['Notes', 'Check answers', 'Queue', 'Send queued']",
+   "seconds": 7.2
+  },
+  "R11": {
+   "result": "pass",
+   "observed": "Roles, names, the chosen value, the status and the error ('Not saved: the store failed: database is locked') are in the tree",
+   "seconds": 16.0
+  },
+  "R12": {
+   "result": "pass",
+   "observed": "Screen reaches http: denied (ERR_ACCESS_DENIED), file: denied (ERR_ACCESS_DENIED), store: denied (ERR_ACCESS_DENIED). The server saw no request",
+   "seconds": 12.9
+  },
+  "R13": {
+   "result": "pass",
+   "observed": "Typed 1,005 ASCII characters, 1,000 were kept. This driver can't enter other characters",
+   "seconds": 51.8
+  },
+  "offline": {
+   "result": "pass",
+   "observed": "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server",
+   "seconds": 11.7
+  }
+ },
+ "measured": null,
+ "tree": [
+  "android.widget.TextView: 'Conveyor 4, east hall'",
+  "android.view.ViewGroup: 'Equipment inspection'",
+  "android.view.ViewGroup: 'Result'",
+  "android.widget.RadioGroup: 'Result'",
+  "android.widget.RadioButton: 'Pass'",
+  "android.view.ViewGroup: 'Pass'",
+  "android.widget.RadioButton: 'Needs repair' checked",
+  "android.view.ViewGroup: 'Needs repair'",
+  "android.view.ViewGroup: 'Notes'",
+  "android.widget.FrameLayout: 'Notes'",
+  "android.widget.EditText: 'Notes' = 'Replace belt'",
+  "android.view.ViewGroup: 'Saved on device'",
+  "android.widget.Button: 'Check answers'",
+  "android.view.ViewGroup: 'Check answers'",
+  "android.widget.Button: 'Queue'",
+  "android.view.ViewGroup: 'Queue'",
+  "android.widget.Button: 'Send queued'",
+  "android.view.ViewGroup: 'Send queued'",
+  "android.widget.Button: 'Close inspection'",
+  "android.view.ViewGroup: 'Close inspection'",
+  "android.widget.Button: 'Other job'",
+  "android.view.ViewGroup: 'Other job'",
+  "android.widget.Button: 'Reload form'",
+  "android.view.ViewGroup: 'Reload form'",
+  "android.widget.Button: 'Test tools'",
+  "android.view.ViewGroup: 'Test tools'",
+  "android.widget.Button: 'Check observers'",
+  "android.view.ViewGroup: 'Check observers'",
+  "android.view.ViewGroup: 'Not checked'",
+  "android.view.ViewGroup: 'Form A, from this device'",
+  "android.view.ViewGroup: 'Build 52285642372-a'"
+ ]
+}

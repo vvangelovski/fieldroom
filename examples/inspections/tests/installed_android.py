@@ -125,7 +125,8 @@ def process():
 
 
 def start():
-    shell("monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1")
+    # Without system keys: the emulator on Apple silicon has none, and monkey gives up over that.
+    shell("monkey", "--pct-syskeys", "0", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1")
     return wait("the process", lambda _: process())
 
 
