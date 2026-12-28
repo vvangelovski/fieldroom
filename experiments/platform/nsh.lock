@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "gates-nsh",
+      "version": "0.0.0",
+      "path": "ext/gates-nsh",
+      "module": "gates-nsh"
+    }
+  ]
+}

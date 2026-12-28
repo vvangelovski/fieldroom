@@ -108,6 +108,9 @@ A job without a row here fails `make check`.
 | `renderers.yml` | `macos` | On a Mac, `make benchmark BUILDS=0` | From Linux, all of it |
 | `renderers-android.yml` | `build` | `make build-all CANDIDATE=a PLATFORM=android` | The other processor |
 | `renderers-android.yml` | `installed` | `make benchmark PLATFORM=android BUILDS=0` | |
+| `platform-gates.yml` | `session` | `cargo test` in `experiments/platform/session` | |
+| `platform-gates.yml` | `macos` | On a Mac, [by hand](../experiments/platform/README.md) | From Linux, all of it. Always: a locked keychain, because that one can be thrown away |
+| `platform-gates.yml` | `android` | [By hand](../experiments/platform/README.md), with an emulator | The package for the other processor |
 
 ## In a pull request
 

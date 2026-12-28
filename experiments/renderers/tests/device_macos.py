@@ -15,6 +15,7 @@ from pathlib import Path
 
 from device import Desktop, Failure, Node, wait
 
+FAMILY = "org.fieldroom.renderer"  # Only its data is erased.
 ROLES = {
     "AXButton": "button", "AXRadioButton": "radio", "AXTextArea": "field", "AXTextField": "field",
     "AXStaticText": "text", "AXHeading": "heading", "AXGroup": "group", "AXRadioGroup": "group",
@@ -38,7 +39,7 @@ class MacOS(Desktop):
     def __init__(self, candidate, package):
         super().__init__(candidate, Path(package).resolve())
         self.identifier = plistlib.loads((self.package / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
-        assert self.identifier.startswith("org.fieldroom.renderer"), self.identifier
+        assert self.identifier.startswith(FAMILY), self.identifier
         self.home = Path.home() / "Library/Application Support" / self.identifier
         self._pid = None
         helper = Path(tempfile.mkdtemp()) / "device"
