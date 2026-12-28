@@ -282,6 +282,13 @@ def macos(package, service):
                         return node | {"pid": pid}
             return None
 
+        def _what_is_open(self):
+            open_ = {browser: [f"{node['raw']} {node['title'] or node['description'] or node['value']}"[:80]
+                               for node in self.ask("tree", pid=pid)["nodes"]][-40:] for browser, pid in self._browser()}
+            front = run("lsappinfo", "info", "-only", "name", run("lsappinfo", "front", check=False).strip(), check=False).strip()
+            return (f"the page in the browser. In front: {front}. The service was asked: {service.get('seen')[-300:]}. "
+                    f"The app: {[node.name for node in self.nodes() if node.name]}. Browsers: {open_}")
+
         def _press_in_browser(self, name, exact=False, seconds=60):
             node = wait(f"the button {name!r} in the browser", lambda: self._in_browser(name, exact), seconds, 0.5)
             self.ask("front", pid=node["pid"])
@@ -290,7 +297,7 @@ def macos(package, service):
             self.ask("click", x=(left + right) / 2, y=(top + bottom) / 2)
 
         def browser_opens(self):
-            wait("the page in the browser", lambda: self._in_browser("I am Ana Test"), 60, 0.5)
+            wait(self._what_is_open, lambda: self._in_browser("I am Ana Test"), 60, 0.5)
 
         def browser_answers(self, person, answer="allow"):
             self._press_in_browser(f"I am {PEOPLE[person]}")
