@@ -2,13 +2,17 @@
 
 import json
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from unittest import mock
 
 from django import forms
-from django.core.exceptions import ValidationError
-from django.db.models import F
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.db import connection, models
+from django.db.models import F, Window
+from django.db.models.functions import RowNumber
 from django.test import Client, SimpleTestCase, override_settings
+from django.test.utils import isolate_apps
+from fieldroom.checks import check_resource
 from fieldroom.forms import check_answers
 from fieldroom.models import Receipt
 from fieldroom.protocol import ProtocolError
@@ -16,8 +20,9 @@ from jobs.fieldroom import InspectionForm, MyJobs
 from jobs.models import Inspection, WorkOrder
 from jobs.services import reassign
 
-from .test_api import ANA, BORIS, ApiTestCase
+from .test_api import ANA, BORIS, DUE, ApiTestCase
 from .test_protocol import example
+from .test_scopes import scope
 
 INSPECT = "/fieldroom/v1/resources/jobs/17/actions/inspect"
 COMMAND = example("command.json")["command"]
@@ -205,7 +210,7 @@ class FaultTests(CommandTestCase):
             Inspection.objects.create(work_order=job, technician=request.user, **cleaned_data)
 
         self.fails(service)
-        with replaced_service(service), self.assertRaisesMessage(RuntimeError, "'inspect' of MyJobs didn't advance"):
+        with replaced_service(service), self.assertRaisesMessage(RuntimeError, "'inspect' of MyJobs has to advance"):
             self.send(command_id=str(uuid.uuid4()))
 
 
@@ -265,3 +270,185 @@ class AnswerTests(SimpleTestCase):
     def test_null_characters(self):
         with self.assertRaises(ProtocolError):
             check_answers(InspectionForm, {"result": "pass", "notes": "\0"})
+
+
+class ScopeTests(CommandTestCase):
+    """The scope is asked after the record is locked, and says the same as in a snapshot."""
+
+    def refuses_to_act(self, make, path=INSPECT, error=None, **changes):
+        service = mock.Mock()
+        with scope(make), replaced_service(service):
+            if error:
+                with self.assertRaisesMessage(ImproperlyConfigured, error):
+                    self.send(path, **changes)
+            else:
+                self.refused(self.send(path, **changes), "not_found")
+        service.assert_not_called()
+        self.assertNothingHappened()
+
+    @isolate_apps("jobs")
+    def test_another_model_with_the_same_key(self):
+        class Lookalike(models.Model):  # noqa: DJ008
+            asset_label = models.CharField(max_length=200)
+            revision = models.PositiveIntegerField()
+
+            class Meta:
+                app_label = "jobs"
+                managed = False
+                db_table = WorkOrder._meta.db_table
+
+        self.refuses_to_act(lambda request: Lookalike.objects.all(), error="not of Lookalike")
+
+    def test_what_isn_t_made_of_records(self):
+        self.refuses_to_act(lambda request: WorkOrder.objects.values(), error="whole records")
+
+    def test_a_record_that_appears_after_the_lock_found_none(self):
+        def make(request):
+            WorkOrder.objects.create(pk=99, asset_label="Fan", due_at=DUE, technician=self.ana, revision=17)
+            return WorkOrder.objects.all()
+
+        self.refuses_to_act(make, INSPECT.replace("17", "99"))
+
+    def test_a_scope_that_compares_records(self):
+        WorkOrder.objects.create(pk=18, asset_label="Fan", due_at=DUE + timedelta(days=1), technician=self.ana)
+        first = Window(RowNumber(), partition_by=F("technician"), order_by="due_at")
+        makes = {"window": lambda request: WorkOrder.objects.alias(place=first).filter(place=1)}
+        if connection.features.can_distinct_on_fields:
+            makes["distinct on"] = lambda request: WorkOrder.objects.order_by("technician", "due_at").distinct(
+                "technician"
+            )
+        for name, make in makes.items():
+            with self.subTest(name):
+                with scope(make):
+                    self.assertEqual([one["id"] for one in self.get("resources/jobs")["records"]], ["17"])
+                # Looked for alone, 18 would be the first of its technician.
+                self.refuses_to_act(make, INSPECT.replace("17", "18"), base_revision="1")
+
+    def test_a_scope_with_a_join_and_an_annotation(self):
+        for _ in range(2):
+            Inspection.objects.create(work_order=self.job, technician=self.ana, result="pass")
+        joined = WorkOrder.objects.filter(inspections__result="pass").distinct().annotate(who=F("technician__username"))
+        permission = mock.Mock(side_effect=lambda request, record, action: record.who == "ana")
+        with scope(lambda request: joined), mock.patch.object(MyJobs, "has_action_permission", permission):
+            self.accepted(self.send())
+        permission.assert_called_once()
+
+
+class RevisionTests(CommandTestCase):
+    """What's stored afterwards has to be higher than what was stored before, whatever the service says."""
+
+    def setUp(self):
+        WorkOrder.objects.update(revision=9)
+
+    def run_with(self, change, **changes):
+        def service(resource, request, job, cleaned_data):
+            Inspection.objects.create(work_order=job, technician=request.user, **cleaned_data)
+            change(job)
+
+        with replaced_service(service):
+            return self.send(client=Client(raise_request_exception=False), **{"base_revision": "9"} | changes)
+
+    def test_it_goes_up(self):
+        for revision in (10, 15, 100):
+            before = WorkOrder.objects.get().revision
+            with self.subTest(before=before, after=revision):
+                answer = self.run_with(
+                    lambda job, revision=revision: WorkOrder.objects.update(revision=revision),
+                    base_revision=str(before),
+                    command_id=str(uuid.uuid4()),
+                )
+                self.assertEqual(self.accepted(answer)["revision"], str(revision))
+
+    def test_it_stays_or_goes_down(self):
+        def only_in_memory(job):
+            job.revision = 10
+
+        def both(job):
+            WorkOrder.objects.update(revision=8)
+            job.revision = 10
+
+        for name, change in {
+            "the same": lambda job: WorkOrder.objects.update(revision=9),
+            "lower": lambda job: WorkOrder.objects.update(revision=8),
+            "used before": lambda job: WorkOrder.objects.update(revision=1),
+            "an expression": lambda job: WorkOrder.objects.update(revision=F("revision") - 1),
+            "only in memory": only_in_memory,
+            "another in memory": both,
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_with(change).status_code, 500)
+                self.assertNothingHappened()
+                self.assertEqual(WorkOrder.objects.get().revision, 9)
+        # Nothing of these is in the way of the same command once the service is right.
+        WorkOrder.objects.update(revision=17)
+        self.assertEqual(self.accepted(self.send()), RECEIPT)
+
+    def test_an_expression_that_adds(self):
+        def change(job):
+            job.revision = F("revision") + 1
+            job.save()
+
+        self.assertEqual(self.accepted(self.run_with(change))["revision"], "10")
+
+    def test_a_revision_is_compared_as_text_with_what_the_app_sent(self):
+        for sent in ("8", "10", "09", " 9", "9.0"):
+            with self.subTest(sent):
+                self.refused(self.send(base_revision=sent), "stale_revision")
+        self.assertNothingHappened()
+
+    def test_a_retry_after_somebody_else_changed_it(self):
+        self.assertEqual(self.accepted(self.send(base_revision="9"))["revision"], "10")
+        reassign(job=self.job, technician=self.ana)
+        self.assertEqual(self.accepted(self.send(base_revision="9"))["revision"], "10")
+        self.assertEqual((Inspection.objects.count(), WorkOrder.objects.get().revision), (1, 11))
+
+
+class OtherModelTests(CommandTestCase):
+    """Models that the example doesn't have, with tables made for the test."""
+
+    def make_model(self, **options):
+        with connection.cursor() as cursor:
+            cursor.execute("CREATE TABLE loose (id integer PRIMARY KEY, version integer NULL)")
+            cursor.execute("INSERT INTO loose VALUES (17, 17)")
+
+        class Loose(models.Model):  # noqa: DJ008
+            version = models.IntegerField(**options)
+
+            class Meta:
+                app_label = "jobs"
+                managed = False
+                db_table = "loose"
+
+        for name, value in {
+            "model": Loose,
+            "revision_field": "version",
+            "fields": (),
+            "get_queryset": lambda self, request: Loose.objects.all(),
+        }.items():
+            patch = mock.patch.object(MyJobs, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        return Loose
+
+    @isolate_apps("jobs")
+    def test_a_revision_with_another_name(self):
+        loose = self.make_model()
+        with replaced_service(lambda resource, request, record, data: loose.objects.update(version=20)):
+            self.assertEqual(self.accepted(self.send())["revision"], "20")
+        with replaced_service(lambda resource, request, record, data: record.delete()):
+            answer = self.send(base_revision="20", command_id=str(uuid.uuid4()))
+            self.assertIsNone(self.accepted(answer)["revision"])
+
+    @isolate_apps("jobs")
+    def test_a_revision_that_s_gone_isn_t_a_record_that_s_gone(self):
+        loose = self.make_model(null=True)
+        # The system checks refuse the model. This is for a project that silences them.
+        self.assertEqual([problem.id for problem in check_resource(MyJobs)], ["fieldroom.E004"])
+        with replaced_service(lambda resource, request, record, data: loose.objects.update(version=None)):
+            self.assertEqual(self.send(client=Client(raise_request_exception=False)).status_code, 500)
+        self.assertEqual((loose.objects.get().version, Receipt.objects.count()), (17, 0))
+        loose.objects.update(version=None)
+        with replaced_service(lambda resource, request, record, data: loose.objects.update(version=1)):
+            answer = self.send(client=Client(raise_request_exception=False), base_revision="None")
+        self.assertEqual(answer.status_code, 500)
+        self.assertEqual(Receipt.objects.count(), 0)

@@ -37,6 +37,14 @@ def fetch_records(resource, scope, limit):
     return check_records(resource, scope.alias(fieldroom_row=row).filter(fieldroom_row=1)[:limit])
 
 
+def find_record(resource, scope, pk):
+    """The record with this key if the scope has it, or None."""
+    # Whether the scope has it is asked of the whole scope. One that compares records, with a window function or
+    # DISTINCT ON, could take the only record that's left for the first one.
+    rows = scope.filter(pk=pk, pk__in=scope.values("pk"))[:1]
+    return next(iter(check_records(resource, rows)), None)
+
+
 def check_records(resource, rows):
     """Runs a query of a scope. values() and the like have the right model, and still don't make records."""
     records = list(rows)

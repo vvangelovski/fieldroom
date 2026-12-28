@@ -34,7 +34,7 @@ class MyJobs(Resource):
 - **The model needs a whole number that every write advances**, called `revision` unless you say otherwise. It keeps somebody from overwriting a
   change they haven't seen. That includes writes in the admin, `queryset.update()` and `bulk_update()`, which don't call `save()`.
 - **The action calls your service**, which decides if the change is allowed. Raise a `ValidationError` for what the person can correct, and
-  `PermissionDenied` for what they may not do. If the revision is the same afterwards, everything is undone.
+  `PermissionDenied` for what they may not do. If the stored revision isn't higher afterwards, everything is undone.
 - Raise an action's `version` when the same answers would mean something else.
 
 `manage.py check` refuses what can't work.

@@ -55,11 +55,11 @@ def check_resource(resource):
 def _check_fields(resource, error):
     found = []
     model, revision = resource.model, _model_field(resource.model, resource.revision_field)
-    if not isinstance(revision, models.IntegerField):
+    if not isinstance(revision, models.IntegerField) or revision.null:
         found.append(
             error(
                 4,
-                f"{model.__name__} has no whole number {resource.revision_field!r} to tell its revisions apart.",
+                f"{model.__name__} needs a whole number {resource.revision_field!r} that's never null.",
                 "Add a PositiveIntegerField that every write advances, or name yours in 'revision_field'.",
             )
         )

@@ -9,6 +9,7 @@ from django.db import IntegrityError, router, transaction
 from .forms import check_answers, refuse_answers
 from .models import Receipt
 from .protocol import ProtocolError, not_found
+from .scopes import find_record, get_scope
 
 
 def run_command(site, resource, action, record_id, command, request):
@@ -71,17 +72,25 @@ def _claim(using, site, resource, action, record_id, command, request):
 
 def _act(using, resource, action, pk, command, request):
     everything = resource.model._base_manager.using(using)
+    revision_field = resource.revision_field
     # Locked by itself, because PostgreSQL can't lock what a scope with DISTINCT or an outer join returns. The scope is
     # asked afterwards, so it sees a change that this had to wait for, such as somebody else getting the job.
-    everything.select_for_update().filter(pk=pk).first()
-    record = resource.get_queryset(request).using(using).filter(pk=pk).first()
+    locked = everything.select_for_update().filter(pk=pk).first()
+    if locked is None:
+        # Somebody may add it right now. Then it isn't locked, so it's for the next command.
+        raise not_found()
+    record = find_record(resource, get_scope(resource, request).using(using), pk)
     if record is None:
         raise not_found()
     if not resource.has_action_permission(request, record, action):
         raise ProtocolError("not_allowed", "You can't do this with this record.")
     if command.action_version != action.version:
         raise ProtocolError("unsupported_action_version", "This form changed.", supported=action.version)
-    if str(getattr(record, resource.revision_field)) != command.base_revision:
+    # Kept as a number now, because the project's method may change the object that it gets.
+    before = getattr(locked, revision_field)
+    if before is None:
+        raise RuntimeError(f"{type(resource).__name__} has a record without {revision_field!r}.")
+    if str(before) != command.base_revision:
         raise ProtocolError("stale_revision", "The record changed since.")
     form = check_answers(action.form, command.answers)
     try:
@@ -89,13 +98,17 @@ def _act(using, resource, action, pk, command, request):
     except ValidationError as error:
         # The project's service found something that only it can know.
         refuse_answers(form, error)
-    after = everything.filter(pk=pk).values_list(resource.revision_field, flat=True).first()
-    if after is None:
+    # A row with null in it, or no row at all.
+    stored = everything.filter(pk=pk).values_list(revision_field).first()
+    if stored is None:
         return None
-    if str(after) == command.base_revision:
-        # Somebody else's command for this revision would be accepted too, and overwrite this one.
+    (after,) = stored
+    if after is None or after <= before:
+        # With the same one, somebody else's command for it would be accepted too, and overwrite this. With a lower one,
+        # that happens to whoever still has the record from when it was used before.
         raise RuntimeError(
-            f"{action.key!r} of {type(resource).__name__} didn't advance {resource.revision_field!r}, so it was undone."
+            f"{action.key!r} of {type(resource).__name__} has to advance {revision_field!r}, "
+            f"which went from {before} to {after}. Everything was undone."
         )
     return str(after)
 
