@@ -1,0 +1,97 @@
+{
+ "platform": "android",
+ "candidate": "c",
+ "scenarios": {
+  "R01": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the process",
+   "seconds": 63.2
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 6515 was killed, process 7301 shows the same draft",
+   "seconds": 40.4
+  },
+  "R03": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the process",
+   "seconds": 61.6
+  },
+  "R04": {
+   "result": "pass",
+   "observed": "The first read was not late. Kept 'Replace beltquick brown fox jumps' and the choice",
+   "seconds": 53.2
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 106.8 ms",
+   "seconds": 55.7
+  },
+  "R06": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the process",
+   "seconds": 61.2
+  },
+  "R07": {
+   "result": "pass",
+   "observed": "Not saved: the store failed: database is locked (5)",
+   "seconds": 62.9
+  },
+  "R08": {
+   "result": "fail",
+   "why": "Failure: the notes' name: '', not 'Technician notes 028fa8'",
+   "seconds": 29.7
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose. From the notes to closing: ['', 'Check answers', 'Queue', 'Send queued']",
+   "seconds": 39.6
+  },
+  "R10": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the notes",
+   "seconds": 80.9
+  },
+  "R11": {
+   "result": "fail",
+   "why": "Failure: with text in it, the notes are called ''",
+   "seconds": 56.4
+  },
+  "R12": {
+   "result": "gap",
+   "why": "Screen reaches http: allowed, file: allowed, store: allowed. The server saw the request",
+   "seconds": 27.3
+  },
+  "R13": {
+   "result": "fail",
+   "why": "Failure: waited 20 s for the text",
+   "seconds": 45.0
+  },
+  "offline": {
+   "result": "fail",
+   "why": "Failure: waited 60 s for the process",
+   "seconds": 61.6
+  }
+ },
+ "measured": null,
+ "tree": [
+  "android.view.View: 'Conveyor 4, east hall'",
+  "android.view.View: 'Equipment inspection'",
+  "android.view.View: 'Result'",
+  "android.widget.RadioButton: 'Pass'",
+  "android.widget.RadioButton: 'Needs repair' checked",
+  "android.widget.EditText: '' = 'Replace belt'",
+  "android.view.View: 'Saved on device'",
+  "android.widget.Button: 'Check answers'",
+  "android.widget.Button: 'Queue'",
+  "android.widget.Button: 'Send queued'",
+  "android.widget.Button: 'Close inspection'",
+  "android.widget.Button: 'Other job'",
+  "android.widget.Button: 'Reload form'",
+  "android.widget.Button: 'Check observers'",
+  "android.widget.Button: 'Test tools'",
+  "android.view.View: 'Form A, from the server'",
+  "android.view.View: 'Not checked'",
+  "android.view.View: 'Build 52272325031-c'"
+ ]
+}

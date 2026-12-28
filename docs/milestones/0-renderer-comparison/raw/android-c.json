@@ -1,0 +1,112 @@
+{
+ "platform": "android",
+ "candidate": "c",
+ "scenarios": {
+  "R01": {
+   "result": "pass",
+   "observed": "An empty form for both jobs",
+   "seconds": 14.5
+  },
+  "R02": {
+   "result": "pass",
+   "observed": "Process 4486 was killed, process 4960 shows the same draft",
+   "seconds": 26.5
+  },
+  "R03": {
+   "result": "pass",
+   "observed": "Killed with a save waiting: kept 'Replace belt'. Killed at four other moments: kept [9, 9, 9, 9] of 9 characters more",
+   "seconds": 57.4
+  },
+  "R04": {
+   "result": "pass",
+   "observed": "The first read was not late. Kept 'Replace beltquick brown fox jumps' and the choice",
+   "seconds": 27.7
+  },
+  "R04-long": {
+   "result": "pass",
+   "observed": "Saved by itself once the lock was gone",
+   "seconds": 23.6
+  },
+  "R05": {
+   "result": "pass",
+   "observed": "Opened and closed 100 times, 0 observers after each. The slowest was let go of after 123.2 ms",
+   "seconds": 29.4
+  },
+  "R06": {
+   "result": "pass",
+   "observed": "Nothing crossed over in three rounds, on the screen or in the store",
+   "seconds": 15.5
+  },
+  "R07": {
+   "result": "pass",
+   "observed": "Not saved: the store failed: database is locked (5)",
+   "seconds": 36.0
+  },
+  "R08": {
+   "result": "pass",
+   "observed": {
+    "package_sha256": "14bb3e26c68fc5aada9b00067ab880cb6df0aabb2320bf4d2674e298fe1cb373",
+    "build": "Build 52296000354-c",
+    "process": "8421",
+    "label": "Technician notes 8ac942",
+    "request": {
+     "path": "/definition",
+     "bytes": 477,
+     "sha256": "f3a969f844267aea"
+    },
+    "refused": {
+     "E-duplicate": "Form C stays: the new form can't be used: two fields are called notes",
+     "E-malformed": "Form C stays: the new form can't be used: it isn't complete JSON",
+     "E-oversized": "Form C stays: the new form can't be used: it's larger than 65536 bytes"
+    }
+   },
+   "seconds": 28.0
+  },
+  "R09": {
+   "result": "pass",
+   "observed": "One stop for the choices, the arrows choose. From the notes to closing: ['Notes', 'Check answers', 'Queue', 'Send queued']",
+   "seconds": 10.4
+  },
+  "R11": {
+   "result": "pass",
+   "observed": "Roles, names, the chosen value, the status and the error ('Not saved: the store failed: database is locked (5)') are in the tree",
+   "seconds": 21.5
+  },
+  "R12": {
+   "result": "gap",
+   "why": "Screen reaches http: allowed, file: allowed, store: allowed. The server saw the request",
+   "seconds": 9.5
+  },
+  "R13": {
+   "result": "pass",
+   "observed": "Typed 1,005 ASCII characters, 1,000 were kept. This driver can't enter other characters",
+   "seconds": 26.8
+  },
+  "offline": {
+   "result": "pass",
+   "observed": "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server",
+   "seconds": 20.6
+  }
+ },
+ "measured": null,
+ "tree": [
+  "android.view.View: 'Conveyor 4, east hall'",
+  "android.view.View: 'Equipment inspection'",
+  "android.view.View: 'Result'",
+  "android.widget.RadioButton: 'Pass'",
+  "android.widget.RadioButton: 'Needs repair' checked",
+  "android.widget.EditText: 'Notes' = 'Replace belt'",
+  "android.view.View: 'Saved on device'",
+  "android.widget.Button: 'Check answers'",
+  "android.widget.Button: 'Queue'",
+  "android.widget.Button: 'Send queued'",
+  "android.widget.Button: 'Close inspection'",
+  "android.widget.Button: 'Other job'",
+  "android.widget.Button: 'Reload form'",
+  "android.widget.Button: 'Check observers'",
+  "android.widget.Button: 'Test tools'",
+  "android.view.View: 'Form A, from this device'",
+  "android.view.View: 'Not checked'",
+  "android.view.View: 'Build 52296000354-c'"
+ ]
+}
