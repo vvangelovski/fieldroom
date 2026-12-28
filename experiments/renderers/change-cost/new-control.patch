@@ -1,0 +1,185 @@
+diff --git a/experiments/renderers/fixtures/G.json b/experiments/renderers/fixtures/G.json
+new file mode 100644
+index 0000000..d3e05ad
+--- /dev/null
++++ b/experiments/renderers/fixtures/G.json
+@@ -0,0 +1,39 @@
++{
++  "format": 1,
++  "revision": "G",
++  "resource": "jobs",
++  "operation": "inspect",
++  "operation_version": 1,
++  "title": "Equipment inspection",
++  "fields": [
++    {
++      "key": "result",
++      "kind": "choice",
++      "label": "Result",
++      "required": true,
++      "options": [
++        {
++          "value": "pass",
++          "label": "Pass"
++        },
++        {
++          "value": "repair",
++          "label": "Needs repair"
++        }
++      ]
++    },
++    {
++      "key": "notes",
++      "kind": "text",
++      "label": "Notes",
++      "required": false,
++      "max_length": 1000
++    },
++    {
++      "key": "locked",
++      "kind": "check",
++      "label": "Power locked out",
++      "required": true
++    }
++  ]
++}
+diff --git a/experiments/renderers/flutter/api/lib/renderer_api.dart b/experiments/renderers/flutter/api/lib/renderer_api.dart
+index 36989d6..4b07f68 100644
+--- a/experiments/renderers/flutter/api/lib/renderer_api.dart
++++ b/experiments/renderers/flutter/api/lib/renderer_api.dart
+@@ -86,7 +86,7 @@ final class FormFieldDefinition {
+   /// In Unicode code points, as Django counts.
+   final int? maxLength;
+ 
+-  bool get isSupported => kind == 'choice' || kind == 'text';
++  bool get isSupported => const {'choice', 'text', 'check'}.contains(kind);
+ }
+ 
+ /// Where forms come from.
+diff --git a/experiments/renderers/flutter/ui/lib/src/inspection.dart b/experiments/renderers/flutter/ui/lib/src/inspection.dart
+index e4b4661..77ce6be 100644
+--- a/experiments/renderers/flutter/ui/lib/src/inspection.dart
++++ b/experiments/renderers/flutter/ui/lib/src/inspection.dart
+@@ -180,7 +180,7 @@ class InspectionState extends State<Inspection> {
+     return controller;
+   });
+ 
+-  Future<void> _change(String key, String value) {
++  Future<void> _change(String key, Object value) {
+     _values = {..._values, key: value};
+     return _save();
+   }
+@@ -244,6 +244,7 @@ class InspectionState extends State<Inspection> {
+ 
+   bool _isAnswered(FormFieldDefinition field) => switch (field.kind) {
+     'choice' => field.options.any((option) => option.value == _values[field.key]),
++    'check' => _values[field.key] == true,
+     _ => _text(field.key).isNotEmpty,
+   };
+ 
+@@ -301,6 +302,14 @@ class InspectionState extends State<Inspection> {
+                 controller: _controller(field.key),
+                 onChanged: canEdit ? (value) => unawaited(_change(field.key, value)) : null,
+               ),
++              'check' => CheckboxListTile(
++                value: _values[field.key] == true,
++                onChanged: canEdit ? (value) => unawaited(_change(field.key, value!)) : null,
++                title: Text(field.label),
++                controlAffinity: ListTileControlAffinity.leading,
++                contentPadding: EdgeInsets.zero,
++                dense: true,
++              ),
+               _ => Text('This app can’t show “${field.label}” (${field.kind}). Your other answers are kept.'),
+             },
+           ),
+diff --git a/experiments/renderers/nsh/src/Inspection.tsx b/experiments/renderers/nsh/src/Inspection.tsx
+index e6a7113..d47b97f 100644
+--- a/experiments/renderers/nsh/src/Inspection.tsx
++++ b/experiments/renderers/nsh/src/Inspection.tsx
+@@ -3,6 +3,7 @@
+ import { computed, effect, signal, Text, untracked, View } from "nsh";
+ import { Commands, type Form, type FormField, Forms } from "experiment-nsh";
+ import { Fieldroom } from "fieldroom-nsh";
++import { Checkbox } from "nsh/base";
+ import { Action, Choices, Field, Status } from "../../../../examples/inspections/src/ui";
+ 
+ type Values = Record<string, unknown>;
+@@ -16,7 +17,7 @@ const OUTCOMES: Record<string, string> = {
+   revoked: "Not accepted: access was removed",
+ };
+ 
+-const isSupported = (field: FormField) => field.kind === "choice" || field.kind === "text";
++const isSupported = (field: FormField) => ["choice", "text", "check"].includes(field.kind);
+ 
+ /** Types like a person does, through the same code. Resolves with milliseconds. */
+ export type Measure = (key: string, text: string) => Promise<{ stored: number; shown: number }>;
+@@ -88,7 +89,7 @@ export function Inspection(props: {
+     status.set(outcome);
+   };
+ 
+-  const change = (key: string, value: string) => {
++  const change = (key: string, value: string | boolean) => {
+     values.set({ ...values(), [key]: value });
+     return save();
+   };
+@@ -219,6 +220,16 @@ export function Inspection(props: {
+                 onChange={(value) => change(field().key, value)}
+               />
+             </If>
++            <If when={!needsReview() && field().kind === "check"}>
++              <Checkbox
++                checked={values()[field().key] === true}
++                onChange={({ checked }) => change(field().key, checked)}
++                class="min-h-12 flex-row items-center gap-3 rounded-(--radius) border-2 border-transparent px-2 focus:border-ring"
++                indicatorClass="size-5 rounded border-2 border-muted-foreground checked:border-primary checked:bg-primary"
++              >
++                <Text class="text-base text-foreground">{field().label}</Text>
++              </Checkbox>
++            </If>
+             <If when={!isSupported(field())}>
+               <Text class="text-base text-foreground">
+                 {`This app can’t show “${field().label}” (${field().kind}). Your other answers are kept.`}
+diff --git a/experiments/renderers/tests/device_linux.py b/experiments/renderers/tests/device_linux.py
+index 111232c..a58e223 100644
+--- a/experiments/renderers/tests/device_linux.py
++++ b/experiments/renderers/tests/device_linux.py
+@@ -18,7 +18,7 @@ from device import Desktop, Node, wait  # noqa: E402
+ from gi.repository import Atspi, GLib  # noqa: E402
+ 
+ ROLES = {
+-    "push button": "button", "button": "button", "radio button": "radio", "text": "field", "entry": "field",
++    "push button": "button", "button": "button", "radio button": "radio", "check box": "check", "text": "field", "entry": "field",
+     "label": "text", "static": "text", "heading": "heading", "header": "heading",
+     "radio group": "group", "grouping": "group", "status bar": "text", "notification": "text",
+ }
+diff --git a/experiments/renderers/tests/scenarios.py b/experiments/renderers/tests/scenarios.py
+index d9bf155..b20e77e 100644
+--- a/experiments/renderers/tests/scenarios.py
++++ b/experiments/renderers/tests/scenarios.py
+@@ -430,7 +430,26 @@ def offline(app, server, picture):
+     return "Queued, restarted, sent, the answer was lost, restarted, sent again, accepted. One effect on the server"
+ 
+ 
++def new_control(app, server, picture):
++    begin(app, server, "G")
++    fill(app)
++    app.tap("Check answers")
++    app.see("Missing: Power locked out")
++    app.press(app.see("Power locked out", "check"))
++    wait("the box to be checked", lambda: app.see("Power locked out", "check").checked)
++    app.see(SAVED)
++    restart(app)
++    if not app.see("Power locked out", "check").checked:
++        raise Failure("the new answer is gone")
++    expect("stored", values(app), {"result": "repair", "notes": NOTES, "locked": True})
++    app.tap("Check answers")
++    app.see(contains="Complete on this device")
++    picture("new-control")
++    return "Checked, killed and still there"
++
++
+ ALL = {
++    "new control": new_control,
+     "R01": r01, "R02": r02, "R03": r03, "R04": r04, "R05": r05, "R06": r06, "R07": r07, "R08": r08,
+     "R09": r09, "R10": r10, "R11": r11, "R12": r12, "R13": r13, "offline": offline,
+ }
