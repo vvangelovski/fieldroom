@@ -3,7 +3,7 @@
 28 December 2026. It follows [the first measurements](1-faster-checks.md), and starts from `main` at `4d28f1f`.
 
 **Is the merged client verified on macOS and Android? Pending.** The example app and the store for secrets passed on both. Signing in passed on macOS, and
-[is open on Android](1-platform-gates.md#open-the-page-that-goes-away-on-android): in 3 of 9 runs the page went away once.
+[is open on Android](1-platform-gates.md#open-the-sign-in-page-on-android): in 3 of 9 runs the page went away once.
 
 **Can a portable change be checked without GitHub's Macs? Yes, by the planner and in trials here.** No real pull request has done it yet, so there's no time for one.
 

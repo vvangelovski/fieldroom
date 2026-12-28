@@ -16,6 +16,7 @@ the identity service runs here on 127.0.0.1:8766.
 - Linux is only for developing this. Its "browser" is identity/browser.py, so it proves nothing about one.
 """
 
+import base64
 import json
 import os
 import re
@@ -173,7 +174,7 @@ def android(package, service):
             shell("pm", "clear", chrome)
             # Its first start asks for an account and more. This is how its own tests avoid that.
             # In the emulator for Apple's processors Chrome 113 crashes 2 to 6 times per scenario with Vulkan, see crashes().
-            # The one for x86-64 never did. Without Vulkan its page sometimes came without its buttons, so there it stays on.
+            # The one for x86-64 never did.
             vulkan = " --disable-features=Vulkan" if shell("getprop", "ro.product.cpu.abi") == "arm64-v8a" else ""
             shell(f"echo '_ --disable-fre --no-first-run --no-default-browser-check{vulkan}' > /data/local/tmp/chrome-command-line")
             shell("am", "set-debug-app", "--persistent", chrome)
@@ -652,6 +653,8 @@ def main(platform, package, results, *wanted):
                 if told := getattr(device, "told", None):
                     (results / f"{name}-failed.log").write_text(told() + "\n")
                     print("\n".join(told().splitlines()[-80:]), flush=True)
+                    if (picture := results / f"{name}-failed.png").exists():  # An emulator's, so there's nobody's screen on it.
+                        print(f"picture {base64.b64encode(picture.read_bytes()).decode()}", flush=True)
             print(f"{said[name]['result']:9} {name}: {said[name].get('why') or SCENARIOS[scenario].__doc__}", flush=True)
             if crashes := getattr(device, "crashes", None):
                 said[name]["browser_crashes"] = crashes()

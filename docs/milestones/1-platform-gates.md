@@ -9,7 +9,7 @@ The two proofs that [record 7](../adr/0007-keep-nsh-and-the-rust-core.md) asks f
 | **B. Signing in with the system's browser** | Passed | Open | Untested |
 
 **The secret passed on both. Signing in passed on macOS, and stays open on Android:** each scenario passed there, but in 3 of the first 9 runs at GitHub the sign-in page went away by itself once.
-[The likely reason](#open-the-page-that-goes-away-on-android) is outside the app, and the changed test still has to show it. An emulator isn't a phone, so nothing here says that one works.
+[That reason](#open-the-sign-in-page-on-android) is outside the app. In 3 later runs the page came without its buttons, and we don't know why. An emulator isn't a phone, so nothing here says that one works.
 
 **Around 4 January 2027 the maintainer looks at [record 7](../adr/0007-keep-nsh-and-the-rust-core.md#what-was-accepted) again,** if a proof is still open then. Signing in on Android is.
 
@@ -43,7 +43,7 @@ up, and no token in the app's files. The person said what the app showed. The sc
 The app asks for a code with PKCE (S256), has no client secret, and never shows a page for a password itself. Its screen gets who is signed in, and no token, code
 or address. If the store can't be used, nobody is signed in and nothing is written elsewhere.
 
-## Open: the page that goes away on Android
+## Open: the sign-in page on Android
 
 In 3 of the first 9 runs at GitHub, one sign-in of about ten didn't finish: Chrome was no longer on the screen. In the last of them the app said "Cancelled", which is right when the browser is gone. The
 scenarios after it passed.
@@ -57,14 +57,19 @@ scenarios after it passed.
 - **Not the reason, as far as we know: a crash of Chrome's graphics.** On an emulator on an Apple M2 Pro (Android 14, arm64, the same Chrome) Chrome's process for graphics crashed 2 to 6 times in a scenario. After six
   [Chrome ends itself](https://raw.githubusercontent.com/chromium/chromium/113.0.5672.136/content/browser/gpu/gpu_process_host.cc). 35 of 36 repeats of `sign-out` passed there, and in the other one a tap did nothing. Without Vulkan
   in Chrome there were no crashes, 6 of 6 repeats passed, and then all scenarios. But GitHub's emulator [had none with Vulkan either](https://github.com/vvangelovski/fieldroom/actions/runs/52368506537/job/161978314113).
-- **Another failure came with the flag against Vulkan.** In 2 of the 3 runs at GitHub that had it, [`e1f64b4`](https://github.com/vvangelovski/fieldroom/actions/runs/52371995021/job/161990399256) and
-  [`c635736`](https://github.com/vvangelovski/fieldroom/actions/runs/52375363064/job/162001949851), `damaged` waited for "Allow Fieldroom" while the page was open, without its buttons in the tree. None of the 9 runs before had that. That
-  points to the flag and doesn't prove it. Only the arm64 emulator needs the flag, so only that one gets it now.
 - **The reason, in the one failure that has a log: Google's Play services restarted.** At [`4cf1fd9`](https://github.com/vvangelovski/fieldroom/actions/runs/52378536292/job/162012885908) `accounts` lost the page the same way. Android's log says
   that Play services ended, and that it then killed Chrome, which "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc". The app was right to say "Cancelled". The three before
   look the same, but have no log.
 - **So it was neither the app nor how the test uses it.** On a phone it can happen too when Play services update themselves. Then the person presses "Sign in" again.
-- **Now:** the test turns Play services off in the emulator while it runs. **Next:** signing in counts as passed there after a few runs in a row without a lost page. A phone stays untested.
+- **Now:** the test turns Play services off in the emulator while it runs.
+
+**A second failure is still unexplained: the page is there, but not its buttons.** The service had answered with 200, Chrome's tab was open, and the tree that a screen reader gets had at most the page's heading, for 90 seconds.
+Meanwhile Android started and ended one of Chrome's processes for pages about every second. It came in 3 runs: [`e1f64b4`](https://github.com/vvangelovski/fieldroom/actions/runs/52371995021/job/161990399256),
+[`c635736`](https://github.com/vvangelovski/fieldroom/actions/runs/52375363064/job/162001949851) and [`6f1616c`, second try](https://github.com/vvangelovski/fieldroom/actions/runs/52386694554/job/162049708552). The first two ran without Vulkan
+in Chrome, the third with it, so that isn't the reason. The third ran without Play services.
+
+**Next:** the test now prints a picture of the emulator's screen when a scenario fails. If the buttons are on it, only the tree is incomplete, and a person could have signed in. If not, the page itself wasn't drawn.
+Signing in counts as passed there after a few runs in a row without either failure. A phone stays untested.
 
 ## What it found
 
