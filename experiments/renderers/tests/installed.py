@@ -55,10 +55,13 @@ def main(platform, candidate, package, folder, *only):
             entry = {"result": "fail", "why": f"{type(error).__name__}: {error}"}
             traceback.print_exc()
             try:
+                if hasattr(app, "diagnose"):
+                    print(app.diagnose())
                 picture("failed")
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
         state.release()
+        state.down = False
         entry["seconds"] = round(time.monotonic() - started, 1)
         results[name] = entry
         print(f"{candidate} {name} {entry['result']}: {entry.get('observed') or entry.get('why')}", flush=True)

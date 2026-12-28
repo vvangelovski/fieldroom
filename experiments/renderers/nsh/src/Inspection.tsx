@@ -67,9 +67,9 @@ export function Inspection(props: {
     const edit = ++edits;
     version.set(shown().operationVersion);
     status.set("Draft, not saved yet");
+    if (!restored) return; // restore() saves it. If reading failed, the way to try again stays.
     check.set(null);
     failed.set(false);
-    if (!restored) return; // restore() saves it.
     let outcome = "Saved on device";
     let ok = true;
     try {

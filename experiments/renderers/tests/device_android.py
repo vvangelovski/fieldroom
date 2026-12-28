@@ -4,13 +4,16 @@ because it looks into the app's data as root, and one connected device. `python3
 removes the experiment's own apps from it first.
 """
 
+import json
+import os
 import re
 import shlex
 import subprocess
+import tempfile
 import time
-import xml.etree.ElementTree as ET
 import zipfile
 from contextlib import contextmanager
+from pathlib import Path
 
 from device import Device, Failure, Node, wait
 
@@ -46,7 +49,7 @@ class Android(Device):
         self.app = None
         self.install()
         self.activity = shell("cmd", "package", "resolve-activity", "--brief", self.app).splitlines()[-1]
-        self.data = None
+        self._open_reader()
 
     def install(self):
         """Without any data. The package itself stays the same, and stays installed after the first time."""
@@ -73,49 +76,74 @@ class Android(Device):
         shell("am", "force-stop", self.app)
         wait("the process to go", lambda: not self.pid())
 
+    def _open_reader(self):
+        """Nodes.java, compiled for the emulator."""
+        sdk = Path(os.environ["ANDROID_HOME"])
+        newest = lambda folder: sorted((sdk / folder).iterdir(), key=lambda one: one.stat().st_mtime)[-1]  # noqa: E731
+        made = Path(tempfile.mkdtemp())
+        android = next(iter(sorted(sdk.glob("platforms/android-*/android.jar"), reverse=True)))
+        source = Path(__file__).with_name("Nodes.java")
+        subprocess.run(["javac", "--release", "11", "-cp", android, "-d", made, source], check=True)  # noqa: S603, S607
+        subprocess.run([newest("build-tools") / "d8", "--lib", android, "--output", made, made / "Nodes.class"], check=True)  # noqa: S603
+        adb("push", str(made / "classes.dex"), "/data/local/tmp/nodes.dex")
+        self.reader = subprocess.Popen(  # noqa: S603
+            ["adb", "shell", "CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/nodes.dex", "app_process", "/system/bin", "Nodes"],  # noqa: S607
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        while (line := self.reader.stdout.readline().strip()) != "ready":
+            if self.reader.poll() is not None:
+                raise Failure(f"the nodes can't be read: {line}")
+
     def dump(self):
-        shell("rm", "-f", "/sdcard/window.xml")
-        # It waits until nothing moves, so sometimes there's none.
-        text = shell("uiautomator dump /sdcard/window.xml > /dev/null 2>&1; cat /sdcard/window.xml", check=False)
-        try:
-            return ET.fromstring(text)  # noqa: S314
-        except ET.ParseError:
-            return ET.Element("nothing")
+        self.reader.stdin.write("\n")
+        self.reader.stdin.flush()
+        while not (line := self.reader.stdout.readline()).startswith("["):
+            if not line:
+                raise Failure("the reader of the nodes is gone")
+        return json.loads(line)
+
+    def _all(self, package):
+        def flat(node):
+            yield node
+            for child in node["children"]:
+                yield from flat(child)
+
+        return [node for window in self.dump() for node in flat(window) if package(node["package"])]
 
     def nodes(self):
-        return [self._read(node) for node in self.dump().iter("node") if node.get("package") == self.app]
+        return [self._read(node) for node in self._all(lambda package: package == self.app)]
 
     def _spoken(self, node):
         """TalkBack names a control without a text of its own after the texts in it."""
-        own = node.get("content-desc") or node.get("text")
-        inside = (self._spoken(child) for child in node if child.get("focusable") != "true")
-        return own or (" ".join(filter(None, inside)) if ROLES.get(node.get("class")) in ("button", "radio") else "")
+        own = node["description"] or node["text"]
+        inside = (self._spoken(child) for child in node["children"] if not child["focusable"])
+        return own or (" ".join(filter(None, inside)) if ROLES.get(node["class"]) in ("button", "radio") else "")
 
     def _read(self, node):
-        role = ROLES.get(node.get("class"), "other")
-        name = self._spoken(node)
-        value = ""
+        role, name, value = ROLES.get(node["class"], "other"), self._spoken(node), ""
         if role == "field":
-            value = node.get("text")
-            name = node.get("content-desc") or node.get("hint") or ""
-            if name and value == name:
-                value = ""  # Android shows a hint as the text of an empty field.
+            value = node["text"]
+            name = node["description"] or node["label"] or node["hint"]
+        elif node["heading"]:
+            role = "heading"
         elif role == "other" and name:
             role = "text"
-        return Node(
-            role, name, node.get("class"), value,
-            checked=node.get("checked") == "true", focused=node.get("focused") == "true",
-            enabled=node.get("enabled") == "true",
-            bounds=tuple(map(int, re.findall(r"-?\d+", node.get("bounds")))))
+        return Node(role, name, node["class"], value, checked=node["checked"], focused=node["focused"],
+                    enabled=node["enabled"], bounds=tuple(node["bounds"]))
+
+    def diagnose(self):
+        """What Android says about the app, for a scenario that failed."""
+        lines = adb("logcat", "-d", "-t", "3000").decode(errors="replace").splitlines()
+        return "\n".join([line for line in lines if self.app in line or "AndroidRuntime" in line or " F " in line][-60:])
 
     def reveal(self, name, role, contains):
         """Only what can be seen is in the tree, so it scrolls: down, down, then up again."""
-        for step in (0, -1, -1, 1, 1):
+        for step in (0, 0, 0, 0, -1, -1, 1, 1):  # First it may just not be there yet.
             if step:
                 middle, by = 1100, 500 * step
                 shell("input", "swipe", "1000", str(middle - by // 2), "1000", str(middle + by // 2), "250")
             if found := self.find(name, role, contains):
                 return found
+            time.sleep(0.2)
         return None
 
     def press(self, node):
@@ -137,9 +165,7 @@ class Android(Device):
         return "mInputShown=true" in shell("dumpsys", "input_method")
 
     def keyboard_top(self):
-        found = re.search(r"mName=InputMethod.*?frame=\[\d+,(\d+)\]", shell("dumpsys", "window", "InputMethod"), re.S)
-        source = re.search(r"type=ime.*?frame=\[\d+,(\d+)\]", shell("dumpsys", "window"), re.S)
-        return int((source or found).group(1)) if source or found else None
+        return min((node["bounds"][1] for node in self._keyboard_nodes() if node["description"] or node["text"]), default=None)
 
     def touch(self, text, saved, picture):
         shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
@@ -148,21 +174,22 @@ class Android(Device):
             self.press(self.see_notes())
             wait("the software keyboard", self.keyboard, 30)
             time.sleep(1)
+            picture("keyboard-up")
+            keys = {node["description"].lower() or node["text"].lower(): node["bounds"] for node in self._keyboard_nodes()}
             field, top = self.see_notes(), self.keyboard_top()
-            seen["the field and the keyboard's top"] = [field.bounds, top]
+            seen["the field, and where the keyboard starts"] = [field.bounds, top]
             if top and field.bounds[1] >= top:
                 raise Failure(f"the keyboard is over the notes: {seen}")
-            # A key of the keyboard on the screen: where q is on the emulator's, in its first row.
-            if top:
-                self._tap_keys(top)
-                typed = self.see_notes().value
-                seen["typed by finger"] = typed
-                if not typed:
-                    raise Failure("the keys on the screen typed nothing")
-                self.type(" " + text)
-                self.notes_are(typed + " " + text)
-            else:
-                self.type(text)
+            if missing := set("belt") - set(keys):
+                raise Failure(f"the keyboard's keys {missing} aren't in {sorted(keys)}")
+            for letter in "belt":
+                left, upper, right, lower = keys[letter]
+                shell("input", "tap", str((left + right) // 2), str((upper + lower) // 2))
+                time.sleep(0.2)
+            typed = wait("what the fingers typed", lambda: (n := self.see_notes()).value.lower() == "belt" and n.value, 20)
+            seen["typed by finger"] = typed
+            self.type(" " + text)
+            self.notes_are(typed + " " + text)
             picture("keyboard")
             final = self.see_notes().value
             shell("input", "keyevent", "KEYCODE_BACK")
@@ -196,15 +223,8 @@ class Android(Device):
             shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
         return seen | {"after turning, resuming and killing": final, "observers": 1}
 
-    def _tap_keys(self, top):
-        """Three keys of the first row of letters. Its place depends on the keyboard, so it tries."""
-        width, height = map(int, re.findall(r"\d+", shell("wm", "size"))[:2])
-        for share in (0.28, 0.35, 0.22, 0.42):
-            for column in (0.05, 0.25, 0.45):
-                shell("input", "tap", str(int(width * column)), str(int(top + (height - top) * share)))
-            time.sleep(1)
-            if self.see_notes().value:
-                return
+    def _keyboard_nodes(self):
+        return self._all(lambda package: package not in (self.app, "com.android.systemui", "com.google.android.apps.nexuslauncher"))
 
     # The package and the store
 

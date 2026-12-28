@@ -55,8 +55,18 @@ class MacOS(Desktop):
 
     def start(self):
         self._pid = self.ask("launch", path=str(self.package))["pid"]
-        self.ask("listen")
         self.ask("front")
+
+        def listens():
+            # An app that's still starting misses it, so again until there's something to read.
+            if any(node.name for node in self.nodes() if node.role in ("button", "heading")
+                   and node.raw != "AXButton AXCloseButton"):
+                return True
+            self.ask("listen")
+            time.sleep(0.2)
+            return False
+
+        wait("something to read", listens, 30)
         return self._pid
 
     def pid(self):
@@ -88,6 +98,9 @@ class MacOS(Desktop):
                 role, name, " ".join(filter(None, [raw["raw"], raw["subrole"]])), raw["value"], checked=raw["checked"],
                 focused=raw["focused"], enabled=raw["enabled"], bounds=tuple(raw["bounds"])))
         return found
+
+    def diagnose(self):
+        return "\n".join(json.dumps(raw, ensure_ascii=False) for raw in self.ask("tree")["nodes"][:60])
 
     def press(self, node):
         left, top, right, bottom = node.bounds

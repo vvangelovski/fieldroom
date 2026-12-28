@@ -31,7 +31,8 @@ func node(_ element: AXUIElement, _ depth: Int, _ focused: AXUIElement?) -> [Str
         "description": text(element, kAXDescriptionAttribute), "title": text(element, kAXTitleAttribute),
         "placeholder": text(element, kAXPlaceholderValueAttribute),
         "value": (found as? String) ?? "", "checked": (found as? NSNumber)?.boolValue ?? false,
-        "focused": focused.map { CFEqual($0, element) } ?? false,
+        "focused": (focused.map { CFEqual($0, element) } ?? false)
+            || ((value(element, kAXFocusedAttribute) as? NSNumber)?.boolValue ?? false),
         "enabled": (value(element, kAXEnabledAttribute) as? NSNumber)?.boolValue ?? false,
         "bounds": frame(element),
     ]
@@ -88,8 +89,10 @@ func answer(_ request: [String: Any]) -> [String: Any] {
     case "launch":
         return launch(request["path"] as! String)
     case "listen":
-        // What VoiceOver sets when it starts. Flutter has no accessibility tree before.
-        AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        // What VoiceOver sets. Flutter has no accessibility tree before it hears that this changed.
+        for state in [kCFBooleanFalse, kCFBooleanTrue] {
+            AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXEnhancedUserInterface" as CFString, state!)
+        }
     case "front":
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     case "tree":

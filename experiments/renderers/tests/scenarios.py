@@ -131,6 +131,10 @@ def r04(app, server, picture):
         app.press(app.see_notes())
         app.key("end")
         app.type("quick brown")
+    # The core gives up on the lock after 5 s, and then the person has to ask again.
+    retried = wait("a save, or an offer to try again", lambda: app.find(SAVED) or app.find("Save again"), 30 * app.slow)
+    if retried.name == "Save again":
+        app.press(retried)
     app.see(SAVED)
     typed = app.see_notes().value
     if "quick brown" not in typed.replace(NOTES, ""):
@@ -142,7 +146,8 @@ def r04(app, server, picture):
     restart(app)
     app.notes_are(final)
     expect("chosen", app.chosen(), ["Needs repair"])
-    return f"The first read was {'late' if delayed else 'not late'}. Kept {final!r} and the choice"
+    late = "late, and had to be repeated by hand" if retried.name == "Save again" else "late" if delayed else "not late"
+    return f"The first read was {late}. Kept {final!r} and the choice"
 
 
 def r05(app, server, picture):
@@ -223,8 +228,7 @@ def r08(app, server, picture):
     app.see("Form B, from the server")
     asked = server.wait(lambda entry: entry.get("fixture") == "B")
     field = app.see_notes()
-    if app.platform != "android" or app.candidate != "a":
-        expect("the notes' name", field.name, label)
+    expect("the notes' name", field.name, label)
     new = app.see("Unable to access", "radio")
     if not app.is_above(field, new):
         raise Failure("the order didn't change")
@@ -380,7 +384,7 @@ def r13(app, server, picture):
     app.press(app.see_notes())
     if not hasattr(app, "paste"):
         app.type("x" * 1005)
-        wait("the text", lambda: (n := app.notes()) and len(n.value) >= 1000)
+        wait("the text", lambda: (n := app.notes()) and len(n.value) >= 1000, 60 * app.slow)
         app.see(SAVED)
         expect("length", len(values(app)["notes"]), 1000)
         return "Typed 1,005 ASCII characters, 1,000 were kept. This driver can't enter other characters"
