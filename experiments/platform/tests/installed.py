@@ -208,6 +208,12 @@ def android(package, service):
         def send(self, address):
             shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d {shlex.quote(address)}")
 
+        def told(self):
+            """What Android itself says about who ended which process, task or screen."""
+            lines = shell("logcat", "-b", "events,system,crash", "-d", "-v", "threadtime", check=False).splitlines()
+            about = re.compile(r"am_(kill|proc_start|proc_died|crash|anr|clear)|wm_(finish|destroy|create|task|restart|pause|set_resumed)|FATAL|Force stopping|Killing|Clear data")
+            return "\n".join(line for line in lines if about.search(line))
+
         def _files(self):
             return shell("find", f"/data/data/{APP}/shared_prefs", "-type", "f", check=False).splitlines()
 
@@ -624,6 +630,9 @@ def main(platform, package, results, *wanted):
                     device.picture(results / f"{name}-failed.png")
                 except Exception as also:  # noqa: BLE001
                     print(f"no picture: {also}")
+                if told := getattr(device, "told", None):
+                    (results / f"{name}-failed.log").write_text(told() + "\n")
+                    print("\n".join(told().splitlines()[-80:]), flush=True)
             print(f"{said[name]['result']:9} {name}: {said[name].get('why') or SCENARIOS[name].__doc__}", flush=True)
         device.unlock_if_ours()
         device.install()  # Leaves nothing of ours behind.
