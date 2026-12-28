@@ -167,7 +167,7 @@ def android(package, service):
             # Its first start asks for an account and more. This is how its own tests avoid that.
             shell("echo '_ --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line")
             shell("am", "set-debug-app", "--persistent", chrome)
-            adb("logcat", "-c", check=False)
+            adb("logcat", "-b", "all", "-c", check=False)
 
         def front(self):
             pass
@@ -207,6 +207,14 @@ def android(package, service):
 
         def send(self, address):
             shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d {shlex.quote(address)}")
+
+        def crashes(self):
+            """
+            How often Chrome's process for graphics crashed since install(). After 6 of them Chrome ends itself, and the
+            sign-in page with it: RecordProcessCrash() in content/browser/gpu/gpu_process_host.cc of Chromium 113.
+            """
+            events = shell("logcat", "-b", "events", "-d", check=False).splitlines()
+            return sum("am_crash" in line and "com.android.chrome:privileged_process" in line for line in events)
 
         def told(self):
             """What Android itself says about who ended which process, task or screen."""
@@ -618,9 +626,10 @@ def main(platform, package, results, *wanted):
 
         device.unlock_if_ours = unlock_if_ours
         person = Person(device, service)
-        for name in wanted or SCENARIOS:
+        for count, scenario in enumerate(wanted or SCENARIOS):
+            name = f"{scenario} {count + 1}" if wanted.count(scenario) > 1 else scenario  # A repeat hides no failure.
             try:
-                said[name] = {"result": "pass", "seen": SCENARIOS[name](person)}
+                said[name] = {"result": "pass", "seen": SCENARIOS[scenario](person)}
             except Untested as why:
                 said[name] = {"result": "untested", "why": str(why)}
             except Exception as error:  # noqa: BLE001
@@ -633,7 +642,10 @@ def main(platform, package, results, *wanted):
                 if told := getattr(device, "told", None):
                     (results / f"{name}-failed.log").write_text(told() + "\n")
                     print("\n".join(told().splitlines()[-80:]), flush=True)
-            print(f"{said[name]['result']:9} {name}: {said[name].get('why') or SCENARIOS[name].__doc__}", flush=True)
+            print(f"{said[name]['result']:9} {name}: {said[name].get('why') or SCENARIOS[scenario].__doc__}", flush=True)
+            if crashes := getattr(device, "crashes", None):
+                said[name]["browser_crashes"] = crashes()
+                print(f"{'':9} Chrome's process for graphics crashed {said[name]['browser_crashes']} times", flush=True)
         device.unlock_if_ours()
         device.install()  # Leaves nothing of ours behind.
         browser = getattr(device, "browser", None)
