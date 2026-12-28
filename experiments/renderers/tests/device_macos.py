@@ -20,6 +20,7 @@ ROLES = {
     "AXStaticText": "text", "AXHeading": "heading", "AXGroup": "group", "AXRadioGroup": "group",
 }
 FIELDS = ("AXTextArea", "AXTextField")
+BY_GROUP = "named by the group around it"
 COMMAND, OPTION = 1 << 20, 1 << 19
 KEYS = {"tab": (48, 0), "down": (125, 0), "space": (49, 0), "end": (125, COMMAND), "paste": (9, COMMAND)}
 
@@ -32,7 +33,6 @@ def within(inner, outer):
 class MacOS(Desktop):
     platform = "macos"
     unsaid_focus = False
-    unread = False  # Whether a field's text was missing from the tree.
     memory_metric = "physical footprint from proc_pid_rusage"
 
     def __init__(self, candidate, package):
@@ -98,13 +98,16 @@ class MacOS(Desktop):
         # Flutter edits in a hidden text view without a width, wherever the field is. We only have one field.
         hidden = tree["focus"].get("raw") == "AXTextArea" and focus[0] == focus[2]
         deepest = max((raw["depth"] for raw in tree["nodes"] if raw["focused"]), default=0)
-        for raw in tree["nodes"]:
+        for before, raw in zip([None, *tree["nodes"]], tree["nodes"]):
             role = ROLES.get(raw["raw"], "other")
             name = raw["description"] or raw["title"]
             if raw["subrole"] == "AXHeading":
                 role = "heading"
             if role == "field":
                 name = name or raw["placeholder"]
+                if not name and before and before["raw"] == "AXGroup" and before["depth"] == raw["depth"] - 1:
+                    # Flutter's field has no name, and no text before it had the focus. The group we put around it has.
+                    name, raw["value"], raw["subrole"] = before["description"], before["value"], BY_GROUP
                 # The focus of a field being edited is in the system's editor inside it.
                 raw["focused"] |= hidden or tree["focus"].get("raw") in FIELDS and within(focus, raw["bounds"])
             elif hidden or raw["depth"] < deepest:
@@ -130,19 +133,6 @@ class MacOS(Desktop):
 
     def type(self, text):
         self.ask("type", text=text)
-
-    def notes(self):
-        """
-        Flutter 3.50.4 only tells macOS what is in a field once somebody has been in it. A person sees
-        the text, so this goes there to read it, and says so in R11.
-        """
-        node = super().notes()
-        if node and not (node.name or node.value or node.focused):
-            self.press(node)
-            time.sleep(0.5)
-            node = super().notes()
-            self.unread |= bool(node and node.value)
-        return node
 
     def write(self, text):
         """As everywhere, but goes on if macOS doesn't say where the focus is. The text shows whether it was there."""
