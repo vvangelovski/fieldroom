@@ -1,6 +1,7 @@
 # 6. The HTTP API stays in the Django package
 
-Proposed, 28 December 2026. To be confirmed by the first code of milestone 1.
+Proposed, 28 December 2026. Django 5.2 as the oldest version is decided. The first code of milestone 1 has to confirm the
+rest.
 
 ## Decision
 
