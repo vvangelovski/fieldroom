@@ -56,18 +56,22 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: python3 -m venv .identity && "$IDENTITY_PYTHON" -m pip install -q -r experiments/platform/identity/requirements.txt
+      - id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             target
-          key: gates-macos-${{ hashFiles('experiments/platform/nsh.lock', 'experiments/platform/**/Cargo.toml', 'scripts/install-nsh.sh') }}
+          key: gates-macos-v2-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('experiments/platform/nsh.lock', 'experiments/platform/**/Cargo.toml', 'scripts/install-nsh.sh') }}
+          # Without the same lockfiles, main's newest still has most of it.
+          restore-keys: gates-macos-v2-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
       - run: |
           scripts/install-nsh.sh "$RUNNER_TEMP/nsh"
           "$RUNNER_TEMP/nsh/nsh/bin/nsh" package experiments/platform --target macos
           cp -R "$(find .nsh/out -name '*.app' -maxdepth 2 | head -1)" /Applications/
-      - if: steps.cache.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -111,13 +115,17 @@ jobs:
           rustup toolchain install stable --profile minimal && rustup default stable
           rustup target add x86_64-linux-android aarch64-linux-android
       - run: python3 -m venv .identity && "$IDENTITY_PYTHON" -m pip install -q -r experiments/platform/identity/requirements.txt
+      - id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             target
-          key: gates-android-${{ hashFiles('experiments/platform/nsh.lock', 'experiments/platform/**/Cargo.toml', 'scripts/install-nsh.sh') }}
+          key: gates-android-v2-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('experiments/platform/nsh.lock', 'experiments/platform/**/Cargo.toml', 'scripts/install-nsh.sh') }}
+          # Without the same lockfiles, main's newest still has most of it.
+          restore-keys: gates-android-v2-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
       - run: |
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$tools/sdkmanager" --licenses > /dev/null || true
@@ -127,7 +135,7 @@ jobs:
           # The first is a phone's processor, which nothing here can run. It only shows that it builds.
           "$RUNNER_TEMP/nsh/nsh/bin/nsh" package experiments/platform --target android --abi arm64-v8a
           "$RUNNER_TEMP/nsh/nsh/bin/nsh" package experiments/platform --target android --abi x86_64
-      - if: steps.cache.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

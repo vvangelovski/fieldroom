@@ -328,6 +328,18 @@ class Workflows(unittest.TestCase):
         self.assertEqual(set(ci), {"plan", plan.ALWAYS, *(lane.split("/")[0] for lane in plan.LANES)})
         self.assertNotIn("    if:", ci["plan"].split("steps:")[0] + ci[plan.ALWAYS].split("steps:")[0])
 
+    def test_caches_that_are_shared_have_one_name_and_only_main_fills_them(self):
+        texts = {file.name: file.read_text() for file in WORKFLOWS.glob("*.yml")}
+        keys = re.compile(r" key: (\S+-v2-.*)")
+        for name in ("renderers.yml", "renderers-android.yml"):
+            found = keys.findall(texts[name])
+            self.assertTrue(found, name)
+            self.assertLessEqual(set(found), set(keys.findall(texts["ci.yml"])), name)
+        for name, text in texts.items():
+            for step in re.split(r"\n      - ", text):
+                if "actions/cache/save" in step and "            target\n" in step:
+                    self.assertIn("github.ref == 'refs/heads/main'", step, name)
+
     def test_nothing_else_starts_by_itself_or_forgives(self):
         for file in WORKFLOWS.glob("*.y*ml"):
             text = file.read_text()
