@@ -1,0 +1,11 @@
+{
+  "name": "Fieldroom Inspections",
+  "id": "org.fieldroom.inspections",
+  "version": "0.0.1",
+  "build": 1,
+  "capabilities": {},
+  "android": { "allowBackup": false },
+  "dependencies": {
+    "fieldroom-nsh": { "path": "../../crates/fieldroom-nsh" }
+  }
+}
