@@ -1,0 +1,28 @@
+# Fieldroom
+
+Native desktop and mobile apps for Django, for people who work where there's no connection.
+
+A technician opens today's work orders in a basement, records an inspection, closes the app, and reconnects upstairs.
+The dispatcher sees the result in Django. If the job was given to somebody else meanwhile, the server keeps that, and the
+technician is told.
+
+**That's the goal, not what's here.** Fieldroom is at milestone 0, a test of whether the architecture can work. There is no Django
+package yet, nothing talks to a server, and nothing is published. Don't use it with real data.
+
+## What's here
+
+- `fieldroom-core`, in Rust, keeps drafts in SQLite and tells screens when they change.
+- `fieldroom-nsh` offers that to screens written in TSX for [Native Shell](https://github.com/longbridge/nsh).
+- An [example app](examples/inspections) with one form. Its draft is still there after the app is killed.
+- [What was tested, and on what](docs/milestones/0-nsh-feasibility.md).
+
+## Read more
+
+- [The design](docs/fieldroom-design.md), and [our review of it](docs/design-review.md) against what NSH, Backroom and Frontroom can do
+- [Roadmap](ROADMAP.md)
+- [Decisions](docs/adr/README.md)
+- [Working on Fieldroom](AGENTS.md), with the commands to build and test it
+
+## Licence
+
+[MIT](LICENSE)

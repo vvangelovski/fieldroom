@@ -1,0 +1,62 @@
+# Working on Fieldroom
+
+For people and coding agents alike. [The design](docs/fieldroom-design.md) is the reference, the
+[design review](docs/design-review.md) says where we depart from it, and [the roadmap](ROADMAP.md) what's next.
+
+## Rules
+
+1. **Never present something as working that wasn't run.** A platform is supported if the installed-app test ran on it, not because NSH
+   supports it. What wasn't tried is written down as such. No fake data behind a real-looking screen without a label.
+2. **Django decides.** Permissions and business rules are checked on the server, each time. The device only predicts.
+3. **"Saved" means on the disk, "accepted" means that the server said so.** Never show either one early.
+4. **Nothing is published by accident.** Fields and actions are named explicitly. An adapter never registers resources because it's installed.
+5. **The layers only look down.** `fieldroom-core` has no NSH types. `fieldroom-nsh` decides nothing. Screens get no
+   SQL, HTTP, paths or tokens. `django-fieldroom` imports integrations only in their adapters.
+6. **No abstraction for one user.** Wait for the second.
+7. **A departure from the design gets a [decision record](docs/adr/README.md)** in the same pull request.
+8. A new dependency needs a reason in the pull request. So does each unsafe block, which the lints refuse now.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `crates/fieldroom-core` | What a device stores. Plain Rust. |
+| `crates/fieldroom-nsh` | The bridge to NSH, and what TSX imports as `fieldroom-nsh` |
+| `examples/inspections` | The example app, its screen tests and the installed-app tests |
+| `docs/adr`, `docs/milestones` | Decisions, and what was shown on which platform |
+
+## Commands
+
+```sh
+scripts/install-nsh.sh                                      # the pinned nsh, into .nsh-dist
+cargo test -p fieldroom-core                                # seconds, needs nothing else
+cargo fmt --all && cargo clippy --workspace --all-targets
+nsh check examples/inspections                              # the crate, and the screens' types
+nsh test examples/inspections --target linux --headless     # or macos, android
+```
+
+- Linux needs `libgtk-4-dev` 4.14 or newer, and `xvfb`. The first build of the bridge takes minutes, because it
+  compiles NSH. Set `CARGO_TARGET_DIR` to share it.
+- **Always give `nsh test` a `--target`.** Without one, NSH gives the app no data folder, and every test of ours fails.
+- An `nsh test` starts each app with an empty folder. That a draft survives a restart is only shown by the
+  installed-app tests, `examples/inspections/tests/installed_*`. Each says at its top how to run it.
+
+## Tests
+
+- A test of the store kills the process, or opens the file again. A mock of SQLite proves nothing.
+- Wait for a text, not for a time, and not for the app to be quiet: a subscription is a task that never ends.
+- Find controls by role and label, as a screen reader does. If that's hard, the screen needs work, not the test.
+- A new kind of control also goes into the installed-app tests. NSH's own accessibility tree can look right while the
+  platform's isn't.
+- Tests of concurrency in Django run on PostgreSQL. SQLite ignores `select_for_update()`.
+- Never skip a test to get a green run.
+
+## Migrations of the device's store
+
+Never edit an entry of `MIGRATIONS` that was released. Add one, with a test that opens a store of the version before. Somebody's unsent
+work may be in it.
+
+## Style
+
+Rust 2024, `rustfmt`, no Clippy warnings, and a doc comment on everything public. Comments say why. Short plain sentences in
+documentation, and links instead of repetition. Small commits that each pass the tests, with a subject that says what changes.
