@@ -156,6 +156,11 @@ def collect(folder, candidates):
     return rows, failures
 
 
+def samples(folder):
+    """Every trial and build time as it was written, the warm-up and the failures too."""
+    return {kind: {file.stem: json.loads(file.read_text()) for file in sorted((folder / kind).glob("*.json"))} for kind in ("trials", "builds")}
+
+
 def cell(value):
     if not value:
         return "–"
@@ -180,7 +185,7 @@ def report(run, target, artifacts, candidates, facts):
     broken = [name for name in names if any(seen[candidate].get(name) in (None, "fail") for candidate in candidates)]
     whole = {"revision": run.revision, "command": run.command, "started": run.started.isoformat(), "platform": target, **facts,
              "artifacts": {candidate: {key: value for key, value in made.items() if key != "path"} for candidate, made in artifacts.items()},
-             "scenarios": seen, "metrics": rows, "failed_trials": failures}
+             "scenarios": seen, "metrics": rows, "failed_trials": failures, "samples": samples(run.folder)}
     (run.folder / "compare.json").write_text(json.dumps(whole, indent=1, ensure_ascii=False) + "\n")
 
     def table(title, read):

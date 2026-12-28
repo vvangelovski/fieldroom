@@ -238,6 +238,7 @@ class Comparison(Case):
         self.assertEqual(rows[0]["values"]["a"], {"median": 200, "min": 100, "max": 300, "n": 2})
         self.assertIsNone(rows[1]["values"]["a"])
         self.assertEqual(failures, ["3-a: it broke"])
+        self.assertEqual(set(compare.samples(self.root / ".local/run")["trials"]), {"0-a", "1-a", "2-a", "3-a"})
 
     def test_processor_time_with_a_name_that_has_spaces(self):
         self.assertEqual(drive.cpu_from_stat("12 (a (b) c) S 1 2 3 4 5 6 7 8 9 10 30 12 0 0"), 420_000_000)
