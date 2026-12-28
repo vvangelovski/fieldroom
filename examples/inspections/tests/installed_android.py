@@ -20,6 +20,7 @@ from pathlib import Path
 
 APP = "org.fieldroom.inspections"
 NOTES = "Replace belt"
+CONTROLS = {"android.widget.Button", "android.widget.RadioButton"}
 
 
 def adb(*command, check=True):
@@ -42,11 +43,20 @@ def nodes():
         found = ET.fromstring(text)  # noqa: S314
     except ET.ParseError:
         return []  # The screen didn't rest. Look again.
-    return [node.attrib for node in found.iter("node") if node.get("package") == APP]
+    return [
+        node.attrib | {"name": spoken(node)} for node in found.iter("node") if node.get("package") == APP
+    ]
+
+
+def spoken(node):
+    """TalkBack names a control without a text of its own after the texts in it."""
+    own = node.get("content-desc") or node.get("text")
+    inside = (spoken(child) for child in node if child.get("focusable") != "true")
+    return own or (" ".join(filter(None, inside)) if node.get("class") in CONTROLS else "")
 
 
 def name(node):
-    return node["content-desc"] or node["text"]
+    return node["name"]
 
 
 def wait(what, look, seconds=60):
@@ -82,11 +92,20 @@ def key(code):
 
 def has_focus(wanted):
     def look(found):
+        # What was typed is its text now, and no longer its name.
         if wanted == "Notes":
             return bool((node := notes(found)) and node["focused"] == "true")
         return any(n["focused"] == "true" and name(n) == wanted for n in found)
 
     return look
+
+
+def is_checked(found, wanted):
+    return any(n["class"] == "android.widget.RadioButton" and name(n) == wanted and n["checked"] == "true" for n in found)
+
+
+def software_keyboard():
+    return "mInputShown=true" in shell("dumpsys", "input_method")
 
 
 def tab_to(wanted):
@@ -133,20 +152,20 @@ def main(package, pictures=None):
     named("Not started")
     for node in nodes():
         if name(node) or node["class"] == "android.widget.EditText":
-            print(f"  {node['class']}: {name(node)!r} focusable={node['focusable']} checked={node['checked']}")
+            print(f"  {node['class']}: {name(node)!r}")
+    field = notes(nodes())
+    assert name(field) == "Notes", f"the field itself has no name, only {field}"
     picture("1-first-start")
 
     # A group of choices is one stop. The arrows go through it, and choose.
     tab_to("Pass")
     key("KEYCODE_DPAD_DOWN")
-    wait("the next choice", lambda found: any(name(n) == "Needs repair" and n["checked"] == "true" for n in found))
+    wait("the next choice", lambda found: is_checked(found, "Needs repair"))
     named("Saved on device")
     tab_to("Notes")
     shell("input", "text", NOTES.replace(" ", "%s"))
     is_notes(NOTES)
     named("Saved on device")
-    keyboard = re.search(r"mInputShown=\w+", shell("dumpsys", "input_method"))
-    print(f"  software keyboard: {keyboard and keyboard[0]}")
     picture("2-saved")
     kill()
     print(f"ok: filled in with the keyboard only, then killed process {first}")
@@ -155,10 +174,19 @@ def main(package, pictures=None):
     named("Saved on device")
     assert second != first
     is_notes(NOTES)
-    assert named("Needs repair")["checked"] == "true"
-    assert named("Pass")["checked"] == "false"
+    assert is_checked(nodes(), "Needs repair")
+    assert not is_checked(nodes(), "Pass")
     picture("3-after-kill")
     print(f"ok: process {second} shows the same draft")
+
+    left, top, right, bottom = map(int, re.findall(r"\d+", notes(nodes())["bounds"]))
+    shell("input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+    wait("the software keyboard", lambda _: software_keyboard())
+    is_notes(NOTES)
+    picture("4-software-keyboard")
+    key("KEYCODE_BACK")
+    wait("the software keyboard to go", lambda _: not software_keyboard())
+    print("ok: a finger in the notes brings the software keyboard")
 
     for button, observers in [
         ("Close inspection", 0),

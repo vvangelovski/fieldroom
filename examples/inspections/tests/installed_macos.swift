@@ -33,7 +33,8 @@ func name(_ element: AXUIElement) -> String {
     for attribute in [kAXDescriptionAttribute, kAXTitleAttribute] where !text(element, attribute).isEmpty {
         return text(element, attribute)
     }
-    return text(element, kAXRoleAttribute) == kAXStaticTextRole ? text(element, kAXValueAttribute) : ""
+    return [kAXStaticTextRole, "AXHeading"].contains(text(element, kAXRoleAttribute))
+        ? text(element, kAXValueAttribute) : ""
 }
 
 func everything(_ element: AXUIElement) -> [AXUIElement] {
@@ -150,6 +151,7 @@ func picture(_ title: String) {
 
 var app = App(arguments[1])
 app.named("Not started")
+app.named("Conveyor 4, east hall")
 for element in app.all() where !name(element).isEmpty {
     print("  \(text(element, kAXRoleAttribute)) \(text(element, kAXSubroleAttribute)): \(name(element))")
 }

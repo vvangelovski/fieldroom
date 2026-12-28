@@ -1,5 +1,5 @@
 // The look of this app's controls. nsh/base has their behavior, focus and accessibility.
-import { Text, View } from "nsh";
+import { platform, Text, View } from "nsh";
 import { Button, Input, Radio, RadioGroup } from "nsh/base";
 
 const FOCUS = "border-2 border-transparent focus:border-ring";
@@ -65,6 +65,9 @@ export function Field(props: {
       <Text class="text-sm font-medium text-foreground">{props.label}</Text>
       <Input
         accessibilityLabel={props.label}
+        // On Android, NSH 0.11.1 puts the label on a view around the field, and TalkBack finds a
+        // field without a name. A placeholder is the field's own.
+        placeholder={platform.os === "android" ? props.label : undefined}
         value={props.value}
         maxLength={props.maxLength}
         multiline
