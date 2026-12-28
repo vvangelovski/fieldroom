@@ -14,6 +14,7 @@ All below the address where a project puts Fieldroom, such as `/fieldroom/`.
 | `GET v1/manifest` | [`manifest.json`](v1/manifest.json): who's signed in, the resources, and the actions with their forms |
 | `GET v1/resources/{key}` | [`snapshot.json`](v1/snapshot.json): every record this account may see, or an error if there are too many. Never a part of them. |
 | `POST v1/resources/{key}/{id}/actions/{action}` | A command and its receipt, [`command.json`](v1/command.json) |
+| `PUT v1/resources/{key}/attachments/{sha256}` | Takes the bytes of one photo, see [Photos](#photos) |
 | `GET v1/commands/{command_id}` | The same receipt again, for the account that sent the command |
 
 ## Rules
@@ -34,6 +35,7 @@ All below the address where a project puts Fieldroom, such as `/fieldroom/`.
 | `choice` | The `value` of one of the `options`, or `null`. A record may have an old value that isn't among them |
 | `boolean` | `true` or `false`. If it's `required` in a form, only `true` is accepted, as with Django |
 | `date` | Text |
+| `photos` | Only in forms. A list of digests, `max_count` at most and none of them twice. See [Photos](#photos) |
 | `datetime`, `integer` | Only in records. An integer has 32 bits |
 
 `null` means that there's no value. In a form that's the same as leaving the answer out.
@@ -53,6 +55,20 @@ left out, and so is its answer.
 - The `Content-Type` is `application/json`.
 - `action_version` is the version of the form that the person filled in, also if there's a newer one by now.
 
+## Photos
+
+[`photos.json`](v1/photos.json) has the whole exchange, with a very small photo.
+
+1. The app makes the photo ready and stores it. Its name is the SHA-256 digest of exactly these bytes, as 64 lowercase hexadecimal digits.
+2. It sends the command with the digests as the answer, **without uploading first**. If the command would be refused anyway, nobody waits for an upload.
+3. If all the rest is right, the answer is `attachments_missing`, with the digests that the server doesn't have in `missing`.
+4. The app sends a `PUT` for each of these, with the bytes as the body. Any of them can be repeated.
+5. It sends the same command again, with the same id.
+
+- **An app keeps its photos until it has the receipt.** The server only keeps an upload for a day, and may ask again.
+- JPEG, PNG and WebP, up to 5 MB (5,242,880 bytes) each. The server goes by the bytes and not by the `Content-Type`. A longer side of 2,048 pixels is plenty.
+- If the same photos are missing right after they were uploaded, the app stops for now and tries again later, as after a lost connection.
+
 ## Errors
 
 [`errors.json`](v1/errors.json) has each code with its status. The `message` is for developers and logs. Only the messages in `fields` and `form` are for people,
@@ -65,6 +81,8 @@ in the language that the project chose for the request.
 | `not_allowed`, `not_found` | Stops it, refreshes, and removes what's no longer visible. The server doesn't say if the record exists. |
 | `stale_revision` | Refreshes and asks the person to look again |
 | `unsupported_action_version` | Keeps the answers, fetches the manifest, and asks the person to go through the new form |
+| `attachments_missing` | Uploads what's in `missing`, and sends the same command again |
+| `unsupported_photo` | Only for uploads: says which photo can't be sent, and reopens the draft |
 | `invalid_answers` | Shows the messages and reopens the draft. The corrected one gets a new id. |
 | `too_many_records` | Only for snapshots, with more than `limit` different records: says so, and keeps showing the last complete one with its time |
 

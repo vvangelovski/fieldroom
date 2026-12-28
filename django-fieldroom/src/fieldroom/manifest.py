@@ -77,6 +77,8 @@ def _describe_form_field(name, field):
             found["multiline"] = True
         if field.max_length is not None:
             found["max_length"] = field.max_length
+    if kind == "photos":
+        found["max_count"] = field.max_count
     return found
 
 

@@ -11,6 +11,8 @@ The two proofs that [record 7](../adr/0007-keep-nsh-and-the-rust-core.md) asks f
 **The secret passed on both. Signing in passed on macOS, and stays open on Android:** each scenario passed there, but in 3 of 9 runs at GitHub the sign-in page went away by itself once,
 and we don't know why. An emulator isn't a phone, so nothing here says that one works.
 
+**Around 4 January 2027 the maintainer looks at [record 7](../adr/0007-keep-nsh-and-the-rust-core.md#what-was-accepted) again,** if a proof is still open then. Signing in on Android is.
+
 ## What was run
 
 The installed app, with real clicks, against a real OAuth server on the same machine, with two made-up people. The test ends the app by killing it.
@@ -55,6 +57,9 @@ scenarios after it passed.
 - **Not the reason, as far as we know: a crash of Chrome's graphics.** On an emulator on an Apple M2 Pro (Android 14, arm64, the same Chrome) Chrome's process for graphics crashed 2 to 6 times in a scenario. After six
   [Chrome ends itself](https://raw.githubusercontent.com/chromium/chromium/113.0.5672.136/content/browser/gpu/gpu_process_host.cc). 35 of 36 repeats of `sign-out` passed there, and in the other one a tap did nothing. Without Vulkan
   in Chrome there were no crashes, 6 of 6 repeats passed, and then all scenarios. But GitHub's emulator [had none with Vulkan either](https://github.com/vvangelovski/fieldroom/actions/runs/52368506537/job/161978314113).
+- **Another failure came with the flag against Vulkan.** In 2 of the 3 runs at GitHub that had it, [`e1f64b4`](https://github.com/vvangelovski/fieldroom/actions/runs/52371995021/job/161990399256) and
+  [`c635736`](https://github.com/vvangelovski/fieldroom/actions/runs/52375363064/job/162001949851), `damaged` waited for "Allow Fieldroom" while the page was open, without its buttons in the tree. None of the 9 runs before had that. That
+  points to the flag and doesn't prove it. Only the arm64 emulator needs the flag, so only that one gets it now.
 - **Not checked: the test itself.** It erases Chrome's data just before, and Android may still be closing Chrome's screens when the next one opens.
 - **Next:** the test now prints what Android itself says about ended processes and screens when a scenario fails. The next failure should name who closed the page. If it's the test, it has to wait. If it's
   Chrome or the app, a phone has to show whether people get it too.

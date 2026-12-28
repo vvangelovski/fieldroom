@@ -66,6 +66,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy -p fieldroom-core --all-targets --locked -- -D warnings
       - run: cargo test -p fieldroom-core --locked
+      # Only src/portable, without SQLite and std. Because of this, a change there needs no other platform.
+      - run: cargo clippy -p fieldroom-core --all-targets --locked --no-default-features -- -D warnings
+      - run: cargo test -p fieldroom-core --locked --no-default-features
       # The oldest Rust that Cargo.toml promises.
       - run: cargo +1.97 check -p fieldroom-core --locked
 

@@ -5,6 +5,7 @@ __pycache__/
 .nsh-dist/
 pictures/
 *.sqlite3
+examples/inspections-server/media/
 uv.lock
 .local/
 .venv/

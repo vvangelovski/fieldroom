@@ -112,6 +112,9 @@ def core(run, doctor, fast=False):
     run.step("cargo fmt", ["cargo", "fmt", "--all", "--check"], env=env)
     run.step("clippy, core", ["cargo", "clippy", "-p", "fieldroom-core", "--all-targets", "--locked", "--", "-D", "warnings"], env=env)
     run.step("tests, core", ["cargo", "test", "-p", "fieldroom-core", "--locked"], env=env)
+    alone = ["-p", "fieldroom-core", "--locked", "--no-default-features"]  # Only src/portable, without SQLite and std.
+    run.step("clippy, portable", ["cargo", "clippy", *alone, "--all-targets", "--", "-D", "warnings"], env=env)
+    run.step("tests, portable", ["cargo", "test", *alone], env=env)
     if not fast and able(run, doctor, "the oldest Rust", "oldest_rust"):
         oldest = re.search(r'rust-version = "([\d.]+)"', (ROOT / "Cargo.toml").read_text()).group(1)
         run.step("the oldest Rust", ["cargo", f"+{oldest}", "check", "-p", "fieldroom-core", "--locked"], env=env)

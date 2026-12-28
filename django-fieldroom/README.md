@@ -14,6 +14,7 @@ Add `"fieldroom"` to `INSTALLED_APPS` and write a `fieldroom.py` in your app. It
 class InspectionForm(forms.Form):
     result = forms.ChoiceField(choices=Inspection.Result.choices)
     notes = forms.CharField(required=False, max_length=1000, widget=forms.Textarea)
+    photos = PhotosField(required=False, max_count=5)
 
 
 @site.register
@@ -44,9 +45,19 @@ People can do a declared action with every record they see. To refuse some, over
 | | Supported now |
 |---|---|
 | Fields of records | Text, UUIDs, whole numbers up to 32 bits, booleans, dates, times, and choices. No relations. |
-| Fields of forms | Text, choice, boolean and date, with one of Django's own visible widgets |
+| Fields of forms | Text, choice, boolean and date, with one of Django's own visible widgets. Photos, with `fieldroom.PhotosField` |
 
 A required form field that isn't in the table is an error. One that's optional is left out of the app, with a warning.
+
+### Photos
+
+`cleaned_data["photos"]` is a list of Django's uploaded files, for a `FileField` or whatever your service does with them. Until the command is accepted they're in a table of
+Fieldroom's, and an upload whose command never comes is removed after a day. [Record 11](../docs/adr/0011-photos-go-before-their-command.md) says why.
+
+- **Where you store them is up to you, and so is who may see them.** Django's `MEDIA_URL` usually lets anybody in who has the address.
+  [The example](../examples/inspections-server/jobs/admin.py) shows them only in the admin.
+- They're JPEG, PNG or WebP by their first bytes, and nothing more was checked. They may say where they were taken.
+- Your web server has to let 5 MB through. nginx stops at 1 MB unless you set `client_max_body_size`.
 
 ## Serve it
 

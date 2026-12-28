@@ -1,7 +1,7 @@
 """What technicians get in the native app. Fieldroom imports this file by its name, as the admin does admin.py."""
 
 from django import forms
-from fieldroom import Action, Resource, site
+from fieldroom import Action, PhotosField, Resource, site
 
 from .models import Inspection, WorkOrder
 from .services import record_inspection
@@ -10,6 +10,7 @@ from .services import record_inspection
 class InspectionForm(forms.Form):
     result = forms.ChoiceField(choices=Inspection.Result.choices)
     notes = forms.CharField(required=False, max_length=1000, widget=forms.Textarea)
+    photos = PhotosField(required=False, max_count=5)
 
 
 @site.register

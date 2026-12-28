@@ -142,6 +142,37 @@ fn a_store_of_a_newer_app_is_left_alone() {
     assert_eq!(draft.answers, json!("kept"));
 }
 
+#[test]
+fn a_damaged_draft_is_an_error_until_it_is_saved_again_and_the_others_stay() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("drafts.sqlite3");
+    let store = DraftStore::open(&path);
+    for job_id in ["17", "18"] {
+        save(&store, job_id, json!({"notes": job_id})).unwrap();
+    }
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE draft SET answers = '{' WHERE job_id = '17'", [])
+        .unwrap();
+
+    let Err(StoreError::Database(reason)) = observe(&store, "17")
+        .1
+        .recv_timeout(SOON)
+        .expect("an update")
+    else {
+        panic!("a damaged draft was read");
+    };
+    assert!(
+        reason.starts_with("the draft of 17 is damaged: "),
+        "{reason}"
+    );
+    assert_eq!(read(&store, "18").unwrap().answers, json!({"notes": "18"}));
+
+    save(&store, "17", json!("again")).unwrap();
+    let draft = read(&store, "17").unwrap();
+    assert_eq!((draft.answers, draft.version), (json!("again"), 2));
+}
+
 /// Another process that writes: SQLite's own lock, held until it's dropped.
 fn write_lock(path: &Path) -> rusqlite::Connection {
     let other = rusqlite::Connection::open(path).unwrap();

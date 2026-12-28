@@ -111,7 +111,7 @@ def _check_actions(resource, error):
                 continue
             what = f"{name!r} in {action.form.__name__} is a {type(field).__name__} with {type(field.widget).__name__}"
             if field.required:
-                hint = "Apps know text, choice, boolean and date fields with Django's own visible widgets."
+                hint = "Apps know text, choice, boolean, date and photos fields with Django's own visible widgets."
                 found.append(error(15, f"{where} can't be used: {what}, which apps can't ask for.", hint))
             else:
                 found.append(

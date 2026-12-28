@@ -23,6 +23,9 @@ rest: for a change to Django you need no Mac, no nsh and no Android.
 | `make verify` | More: each app that your change reaches, on every platform that this machine has. `PLATFORM` and `CANDIDATE` choose others |
 | `make documents` | Links, the table of jobs below, the frozen archive, and the tests of these tools |
 
+`make plan` ends with the jobs that need a Mac: which file asks for each, and the command that repeats it on a Mac. The summary of a run in CI has the same. **"No job needs a Mac."** means
+that nothing waits for one.
+
 All of them compare with `origin/main`: commits, what's staged, what isn't, and new files. On a branch that stands on another one, name that one:
 `make fast BASE=origin/the-other-branch`. `FULL=1` checks as if everything had changed.
 
@@ -40,23 +43,35 @@ files need all of theirs together. A moved file counts at its old and its new pl
 | The Django package or its example project | `django` |
 | `protocol/` | `django`, `core` |
 | Only the tests of `fieldroom-core` | `core` |
+| Rust in `crates/fieldroom-core/src/portable` | `core` |
 | Other code in `crates/`, `Cargo.toml` or `Cargo.lock` | `core`, the example on all three platforms, A on macOS and Android |
 | `scripts/install-nsh.sh`, or the shared controls in `examples/inspections/src/ui` | The same without `core`, and the platform proofs on macOS and Android |
 | The example's screens, or its other files | The example on all three platforms. For `src`, also A |
 | One platform's driver or adapter | That platform's jobs that use it |
 | `experiments/renderers`, `experiments/platform` | `scenarios`, or `gates` |
-| `tools/local`, `Makefile`, `.github` | Everything |
+| `ci_times.py` in `tools/local`, or `by_hand.py` of the platform proofs | Nothing: no check runs them |
+| Anything else in `tools/local`, `Makefile`, `.github` | Everything |
 | **A file that no route knows** | **Everything** |
 
 Everything is also the answer if the history to compare with is missing, or the event can't be read. If the planner itself breaks, `result` fails.
 
-**Why the core still needs three platforms.** All of its code opens or writes the store, and the platforms differ in that. Once it has a module that does
-neither, such as one that only reads the protocol, give that file a route of its own with only `core`. That's the smallest safe step.
+**Why most of the core needs three platforms, and its portable part none.** The core opens and writes the store, and the platforms differ in that.
+[`src/portable`](../crates/fieldroom-core/src/portable/mod.rs) only decides, from what it's given: today, what a stored row means and how an error reads. The app and the tests call the same code. Three things
+keep it that way, and `core` checks them on Linux:
+
+- `cargo test -p fieldroom-core --no-default-features` builds it without SQLite and without `std`. A file, a thread or a clock doesn't compile there.
+- `tests/boundary.rs` refuses code for one platform, files from elsewhere, and any dependency that compiles C.
+- Everything beside that folder, `Cargo.toml` included, still needs all three platforms, and so does a file that moves in or out.
+
+**To add something there,** give it plain values and take a plain decision back. What reads the disk, the network or the time stays outside and calls it. Reading the server's answers belongs there next.
 
 **Why Django needs no app.** No client talks to `django-fieldroom` yet. What they'll share is `protocol/`, and the server's tests compare its answers with those examples, so
 a change on the wire has to change them too. Once an app reads them, its lanes belong in the route of `protocol/`.
 
 **New code needs a route.** Add a line to `ROUTES` and a case to `tools/local/test_plan.py` in the same pull request. A test fails for a file that no route knows.
+
+**Two pull requests instead of one.** If a change has a decision and something native, the decision can go first: in `portable`, with its tests, and without a Mac. The second one makes the app use it, and gets
+every platform. Do that only if each is right by itself, and main works between the two. Something that an app would do wrong until the second one lands stays in one pull request.
 
 ## Less, or something else
 
@@ -142,12 +157,15 @@ Nothing cancels such a run. A failure there names its commit in the summary.
 **If you don't trust the plan,** set the repository variable `FIELDROOM_CI_FULL` to `1`, under Settings > Secrets and variables > Actions > Variables. Every run is then a full one, without a change
 of code. For one branch, use **Run workflow** with that branch. Here it's `FULL=1`.
 
-**To repeat a job that failed,** find its row below. `python3 tools/local plan --base <the commit it compared with>` shows the same plan.
+**To repeat a native job that failed,** find its row below: the command there does the same on your machine. On GitHub, **Re-run failed jobs** starts only those again, on the same commit. That's for a job that
+got no machine. If a test failed, find out why first, and say so also when the second try passes. If GitHub has no machine for one job of `scenarios` or `gates`, it gives `result` nothing for the
+others either. The table then says "not given", and the run's page has them. `python3 tools/local plan --base <the commit it compared with>` shows the same plan.
 
 **Caches.** The builds of NSH are only saved on `main`, and every branch starts from them. GitHub keeps 10 GB, and the five of them are about 8 GB, so one more kind of cache pushes another one out. A
 branch that changes a lockfile builds what's new in each run.
 
-`python3 tools/local/ci_times.py` shows how long past pull requests took. [The first measurements](milestones/1-faster-checks.md) are the baseline.
+`python3 tools/local/ci_times.py` shows how long past pull requests took, and what asked for a Mac. [The first measurements](milestones/1-faster-checks.md) are the baseline, and
+[the second](milestones/1-fewer-mac-waits.md) are about the Macs.
 
 ### Which job is which command
 

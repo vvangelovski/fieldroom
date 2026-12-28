@@ -10,13 +10,14 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 from django.test import Client, TransactionTestCase, override_settings, skipUnlessDBFeature
-from fieldroom.models import Receipt
+from fieldroom.models import Attachment, Receipt
 from jobs.fieldroom import MyJobs
-from jobs.models import Inspection, WorkOrder
+from jobs.models import Inspection, InspectionPhoto, WorkOrder
 from jobs.services import reassign
 
 from .test_api import ANA, DUE
 from .test_commands import COMMAND, INSPECT, RECEIPT, replaced_service
+from .test_photos import DIGEST, PHOTO
 
 THREADS = 8
 
@@ -120,3 +121,40 @@ class ConcurrencyTests(TransactionTestCase):
             self.assertEqual(first.result(60)[0], 500)
             self.assertEqual(second.result(60), (200, RECEIPT))
         self.assertEqual((Inspection.objects.count(), Receipt.objects.count()), (1, 1))
+
+    def upload(self):
+        path = INSPECT.replace("17/actions/inspect", f"attachments/{DIGEST}")
+        return Client(raise_request_exception=False).put(path, PHOTO, headers=ANA).status_code
+
+    def test_the_same_photo_many_times_at_once(self):
+        gate = threading.Barrier(THREADS)
+
+        def one():
+            connection.ensure_connection()
+            gate.wait(20)
+            return self.upload()
+
+        self.assertEqual([started.result(60) for started in [self.start(one) for _ in range(THREADS)]], [200] * THREADS)
+        self.assertEqual(Attachment.objects.count(), 1)
+
+    def test_the_same_command_with_a_photo_many_times_at_once(self):
+        self.upload()
+        answers = self.together([{"answers": {"result": "pass", "photos": [DIGEST]}}] * THREADS)
+        self.assertEqual(answers, [(200, RECEIPT)] * THREADS)
+        self.assertEqual((InspectionPhoto.objects.count(), Attachment.objects.count()), (1, 0))
+
+    def test_an_upload_while_a_command_takes_the_same_photo(self):
+        """It's from an app that never heard that its first upload arrived. It mustn't fail or disturb the command."""
+        self.upload()
+        original = next(iter(MyJobs.get_actions())).handler
+        late = []
+
+        def service(*args):
+            late.append(self.start(self.upload))
+            self.wait_for_one_that_waits()
+            return original(*args)
+
+        with replaced_service(service):
+            status, _ = self.send(answers={"result": "pass", "photos": [DIGEST]})
+        self.assertEqual((status, late[0].result(60)), (200, 200))
+        self.assertEqual((InspectionPhoto.objects.count(), Attachment.objects.count()), (1, 1))

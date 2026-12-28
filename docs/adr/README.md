@@ -15,3 +15,4 @@ status: a later record replaces it. A pull request that departs from [the design
 | [0008](0008-what-a-resource-has-to-say.md) | A resource names its model, and its revision isn't one of its fields | Accepted |
 | [0009](0009-protocol-rules.md) | The server refuses what it doesn't know, and an app ignores it | Accepted |
 | [0010](0010-receipts.md) | Only what was done gets a receipt | Accepted |
+| [0011](0011-photos-go-before-their-command.md) | Photos are uploaded one by one, and named by their digest | Accepted |

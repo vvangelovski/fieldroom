@@ -43,3 +43,11 @@ class Inspection(models.Model):
 
     def __str__(self):
         return f"{self.work_order}: {self.get_result_display()}"
+
+
+class InspectionPhoto(models.Model):
+    inspection = models.ForeignKey(Inspection, models.CASCADE, related_name="photos")
+    file = models.FileField(upload_to="inspections/")
+
+    def __str__(self):
+        return self.file.name

@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+from functools import partial
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, router, transaction
 
+from .attachments import take_attachments
 from .forms import check_answers, refuse_answers
 from .models import Receipt
 from .protocol import ProtocolError, not_found
@@ -21,7 +23,7 @@ def run_command(site, resource, action, record_id, command, request):
         receipt, is_new = _claim(using, site, resource, action, record_id, command, request)
         # Before anything else is looked at: after the first time, the record has moved on, and may be out of sight.
         if is_new:
-            receipt.revision = _act(using, resource, action, pk, command, request)
+            receipt.revision = _act(using, site, resource, action, pk, command, request)
             receipt.save(using=using, update_fields=["revision"])
         return receipt
 
@@ -70,7 +72,7 @@ def _claim(using, site, resource, action, record_id, command, request):
     return existing, False
 
 
-def _act(using, resource, action, pk, command, request):
+def _act(using, site, resource, action, pk, command, request):
     everything = resource.model._base_manager.using(using)
     revision_field = resource.revision_field
     # Locked by itself, because PostgreSQL can't lock what a scope with DISTINCT or an outer join returns. The scope is
@@ -92,7 +94,8 @@ def _act(using, resource, action, pk, command, request):
         raise RuntimeError(f"{type(resource).__name__} has a record without {revision_field!r}.")
     if str(before) != command.base_revision:
         raise ProtocolError("stale_revision", "The record changed since.")
-    form = check_answers(action.form, command.answers)
+    # Last, so that nobody uploads photos for a command that would be refused anyway.
+    form = check_answers(action.form, command.answers, partial(take_attachments, using, site, request))
     try:
         action.handler(resource, request, record, form.cleaned_data)
     except ValidationError as error:

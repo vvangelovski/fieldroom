@@ -89,7 +89,8 @@ This tells whether the core is general or only fits inspections. The Frontroom a
 | Changes instead of whole snapshots | A project with more than 250 jobs per person, and measurements. |
 | Wagtail content, Oblik | Milestone 4. |
 | `room-core`, a shared Python package | Two projects with the same descriptions, and tests they share. |
-| Photos, barcodes, push messages | A second workflow that needs them. |
+| Barcodes, push messages | A second workflow that needs them. |
+| Photos in the native app | The server [takes them](docs/adr/0011-photos-go-before-their-command.md). The app needs HTTP in the core first, and the camera or a picker. |
 
 ## Each time
 
