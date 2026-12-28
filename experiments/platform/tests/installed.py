@@ -165,7 +165,8 @@ def android(package, service):
             super().install()
             shell("pm", "clear", chrome)
             # Its first start asks for an account and more. This is how its own tests avoid that.
-            shell("echo '_ --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line")
+            # With Vulkan the emulator's Chrome 113 crashes 2 to 6 times per sign-in, see crashes(). Phones aren't started like this.
+            shell("echo '_ --disable-fre --no-first-run --no-default-browser-check --disable-features=Vulkan' > /data/local/tmp/chrome-command-line")
             shell("am", "set-debug-app", "--persistent", chrome)
             adb("logcat", "-b", "all", "-c", check=False)
 
