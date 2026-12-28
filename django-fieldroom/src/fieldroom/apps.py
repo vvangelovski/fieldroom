@@ -11,8 +11,11 @@ class FieldroomConfig(AppConfig):
 
     def ready(self):
         from .checks import check_sites
+        from .development import check_deployment, check_tokens
         from .sites import site
 
         checks.register(check_sites)
+        checks.register(check_tokens)
+        checks.register(check_deployment, deploy=True)
         # Imports each app's fieldroom.py, as the admin does with admin.py. What it doesn't register stays private.
         autodiscover_modules("fieldroom", register_to=site)

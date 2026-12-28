@@ -9,14 +9,26 @@ from django.db import models
 
 from .fields import form_kind, model_kind
 from .resources import Resource
+from .sites import FieldroomSite, all_sites
 
 KEY = re.compile(r"[a-z][a-z0-9_-]{0,49}")
 
 
 def check_sites(app_configs=None, **kwargs):
-    from .sites import all_sites
-
-    return [problem for site in all_sites for resource in site.resources for problem in check_resource(resource)]
+    found = []
+    for site in all_sites:
+        if site.resources and type(site).authenticate is FieldroomSite.authenticate:
+            found.append(
+                checks.Error(
+                    "Nobody can sign in, because the site has no authenticate().",
+                    hint="Name a subclass of fieldroom.FieldroomSite in FIELDROOM_SITE. While you develop, "
+                    "fieldroom.development.DevelopmentSite will do.",
+                    obj=type(site),
+                    id="fieldroom.E020",
+                )
+            )
+        found += [problem for resource in site.resources for problem in check_resource(resource)]
+    return found
 
 
 def check_resource(resource):

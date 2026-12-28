@@ -47,6 +47,13 @@ class Resource:
         """The records that this request's user may see. There's no default, so nobody publishes all by accident."""
         raise NotImplementedError(f"{type(self).__name__} needs get_queryset(request)")
 
+    def has_action_permission(self, request, record, action):
+        """Whether this request's user may do `action` with this record, which get_queryset() returned.
+
+        An app only offers what this allows. It's asked again when the command arrives.
+        """
+        return True
+
     @classmethod
     def get_label(cls):
         return str(cls.label or capfirst(cls.model._meta.verbose_name_plural))

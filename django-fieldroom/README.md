@@ -2,8 +2,8 @@
 
 The server's side of [Fieldroom](../README.md): declare what a native app may show, and what people may do with it.
 
-**It can't be used yet.** You can declare resources and have them checked. There is no HTTP, nothing is published on PyPI, and names can
-still change.
+**It isn't ready for use.** It serves what you declare to a signed-in user, but takes no answers yet. No app speaks to it, nothing is published
+on PyPI, and names can still change.
 
 ## Declare a resource
 
@@ -38,12 +38,56 @@ class MyJobs(Resource):
 
 `manage.py check` refuses what can't work.
 
+People can do a declared action with every record they see. To refuse some, override `has_action_permission(request, record, action)`.
+
 | | Supported now |
 |---|---|
 | Fields of records | Text, UUIDs, whole numbers up to 32 bits, booleans, dates, times, and choices. No relations. |
 | Fields of forms | Text, choice, boolean and date, with one of Django's own visible widgets |
 
 A required form field that isn't in the table is an error. One that's optional is left out of the app, with a warning.
+
+## Serve it
+
+Fieldroom has no login. Say how your project knows who's asking, and name that class in the settings:
+
+```python
+# project/native.py
+from fieldroom import FieldroomSite
+
+
+class Site(FieldroomSite):
+    def authenticate(self, request):
+        return user_for_token(request.headers.get("Authorization"))  # yours, None if there is none
+
+
+# settings.py
+FIELDROOM_SITE = "project.native.Site"
+
+# urls.py
+from fieldroom import site
+
+path("fieldroom/", site.urls)
+```
+
+Don't go by a cookie there: these views have no CSRF protection. If your project keeps tenants apart, also override
+`get_workspace(request)`, and choose its names for good.
+
+**While you develop,** `FIELDROOM_SITE = "fieldroom.development.DevelopmentSite"` takes the tokens you list, such as
+`FIELDROOM_DEVELOPMENT_TOKENS = {"development-ana": "ana"}`. They only work with `DEBUG`, apps are told that nobody really signed in, and
+`manage.py check --deploy` refuses them. Whoever reaches the server and knows a name gets in, so only use made-up data.
+
+[The protocol](../protocol/README.md) says what is served. A person gets 250 records of a resource at most, and an error above
+that. Records are counted, not the rows that a join makes of them, so a scope doesn't need `distinct()`.
+
+`get_queryset()` is checked with each request, and a mistake is an `ImproperlyConfigured`, which an app only sees as a 500:
+
+- It returns a queryset of exactly the resource's `model`. A proxy is another model: if the resource names one, so does the queryset.
+- It returns whole records, so no `values()`. Annotations, your own queryset classes and `select_related()` are fine.
+- It isn't a slice or a union, because an action has to find one record in it.
+
+Two things can't be checked. If you order by something that a record has several of, it's in the place of any one of them. And don't filter
+by a window function in a scope that also joins several rows to a record, since a record could be missing then. `Exists()` avoids the join.
 
 ## Test
 
