@@ -3,6 +3,21 @@
 from django import forms
 from django.db import models
 
+
+class PhotosField(forms.Field):
+    """Photos that a person takes or picks in the app. The cleaned value is a list of Django's uploaded files.
+
+    It's only for apps. A form on a web page needs a FileField.
+    """
+
+    def __init__(self, *, max_count=10, **options):
+        super().__init__(**options)
+        self.max_count = max_count
+
+    def to_python(self, value):
+        return value or []
+
+
 # The closest class in the field's ancestry decides. None is for those that only look like their parent: a
 # ModelChoiceField is a ChoiceField, but its choices are rows that nobody said may be sent.
 FORM_KINDS = {
@@ -15,6 +30,7 @@ FORM_KINDS = {
     forms.BooleanField: "boolean",
     forms.NullBooleanField: None,
     forms.DateField: "date",
+    PhotosField: "photos",
 }
 MODEL_KINDS = {
     models.CharField: "text",

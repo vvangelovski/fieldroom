@@ -1,7 +1,7 @@
 from django import forms
 from django.core import checks
 from django.test import SimpleTestCase
-from fieldroom import Action, Resource
+from fieldroom import Action, PhotosField, Resource
 from fieldroom.checks import check_resource
 from jobs.models import Inspection, WorkOrder
 
@@ -106,6 +106,7 @@ class ActionChecks(SimpleTestCase):
             forms.TypedChoiceField(coerce=int),
             forms.BooleanField(),
             forms.DateField(),
+            PhotosField(),
         ):
             with self.subTest(field=field):
                 self.assertEqual(with_form_field(field), [])

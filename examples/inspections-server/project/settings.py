@@ -51,6 +51,8 @@ else:
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 STATIC_URL = "static/"
+# No MEDIA_URL: the photos are only shown in the admin.
+MEDIA_ROOT = BASE_DIR / "media"
 TIME_ZONE = "UTC"
 USE_TZ = True
 

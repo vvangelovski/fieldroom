@@ -8,6 +8,7 @@ from django.http import HttpResponseNotAllowed, JsonResponse
 from django.urls import path
 from django.views.decorators.csrf import csrf_exempt
 
+from .attachments import store_attachment
 from .commands import find_receipt, run_command
 from .manifest import build_manifest
 from .protocol import ProtocolError, not_found, parse_command
@@ -23,6 +24,7 @@ def get_urls(site):
             _endpoint(site, "POST", command),
             name="command",
         ),
+        path("v1/resources/<str:key>/attachments/<str:digest>", _endpoint(site, "PUT", attachment), name="attachment"),
         path("v1/commands/<uuid:command_id>", _endpoint(site, "GET", receipt), name="receipt"),
     ]
 
@@ -50,6 +52,10 @@ def command(site, request, key, record_id, action_key):
     if request.content_type != "application/json":
         raise ProtocolError("malformed_request", "The Content-Type has to be application/json.")
     return run_command(site, resource, action, record_id, parse_command(request.body), request).describe()
+
+
+def attachment(site, request, key, digest):
+    return store_attachment(site, find_resource(site, key), digest, request)
 
 
 def receipt(site, request, command_id):

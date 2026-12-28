@@ -46,7 +46,8 @@
               "required": false,
               "multiline": true,
               "max_length": 1000
-            }
+            },
+            {"key": "photos", "kind": "photos", "label": "Photos", "required": false, "max_count": 5}
           ]
         }
       ]

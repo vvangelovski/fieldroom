@@ -19,7 +19,9 @@ ERRORS = {
     "command_id_reused": 409,
     "unsupported_action_version": 409,
     "too_many_records": 409,
+    "attachments_missing": 409,
     "request_too_large": 413,
+    "unsupported_photo": 415,
     "invalid_answers": 422,
 }
 

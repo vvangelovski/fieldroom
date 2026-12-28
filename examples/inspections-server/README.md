@@ -19,4 +19,10 @@ curl -H "Authorization: Bearer development-ana" http://localhost:8000/fieldroom/
 curl -H "Authorization: Bearer development-ana" -H "Content-Type: application/json" \
   -d '{"command_id": "74f54bc7-a280-4f97-9da7-63d7d51908a8", "base_revision": "1", "action_version": 1, "answers": {"result": "pass"}}' \
   http://localhost:8000/fieldroom/v1/resources/jobs/1/actions/inspect
+
+# A photo for job 2. Its command names the digest: "answers": {"result": "pass", "photos": ["<digest>"]}
+curl -H "Authorization: Bearer development-ana" -T photo.jpg \
+  "http://localhost:8000/fieldroom/v1/resources/jobs/attachments/$(sha256sum < photo.jpg | cut -d ' ' -f 1)"
 ```
+
+The photos are in the admin, with their inspection. They're stored in `media`, which has no address of its own.

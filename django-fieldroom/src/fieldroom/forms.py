@@ -5,14 +5,18 @@ from datetime import date
 
 from django.core.exceptions import NON_FIELD_ERRORS
 
+from .attachments import is_digest
 from .fields import form_kind
 from .protocol import ProtocolError
 
-TYPES = {"text": str, "choice": str, "boolean": bool, "date": str}
+TYPES = {"text": str, "choice": str, "boolean": bool, "date": str, "photos": list}
 
 
-def check_answers(form_class, answers):
-    """Returns the valid form, or raises a ProtocolError that says what to correct."""
+def check_answers(form_class, answers, take_photos=None):
+    """Returns the valid form, or raises a ProtocolError that says what to correct.
+
+    `take_photos` turns digests into files. It's only called if nothing else is wrong with the types of the answers.
+    """
     kinds = {name: form_kind(field) for name, field in form_class.base_fields.items()}
     data, errors = {}, {}
     for name, value in answers.items():
@@ -27,10 +31,16 @@ def check_answers(form_class, answers):
         elif kind == "date" and (value := _parse_date(value)) is None:
             message = form_class.base_fields[name].error_messages["invalid"]
             errors[name] = [{"code": "invalid", "message": str(message)}]
+        elif kind == "photos" and (problem := _check_digests(form_class.base_fields[name], value)):
+            errors[name] = [problem]
         else:
             data[name] = value
     if errors:
         raise _invalid(errors, [])
+    photos = {name: digests for name, digests in data.items() if kinds[name] == "photos"}
+    if digests := {digest for found in photos.values() for digest in found}:
+        files = take_photos(digests)
+        data |= {name: [files[digest]() for digest in found] for name, found in photos.items()}
     # An empty prefix, because the names on the wire have none, whatever the project's pages use.
     form = form_class(data, prefix="")
     if not form.is_valid():
@@ -61,6 +71,17 @@ def _refuse(form):
 
 def _invalid(fields, general):
     return ProtocolError("invalid_answers", "Some answers have to be corrected.", fields=fields, form=general)
+
+
+def _check_digests(field, digests):
+    if not all(is_digest(digest) for digest in digests):
+        return {"code": "wrong_type", "message": "A photo is named by its SHA-256 digest, in lowercase."}
+    if len(set(digests)) < len(digests):
+        return {"code": "repeated", "message": "The same photo is there twice."}
+    # Before anybody uploads them.
+    if len(digests) > field.max_count:
+        return {"code": "too_many", "message": f"Send {field.max_count} photos at most."}
+    return None
 
 
 def _parse_date(text):
