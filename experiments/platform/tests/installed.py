@@ -165,8 +165,10 @@ def android(package, service):
             super().install()
             shell("pm", "clear", chrome)
             # Its first start asks for an account and more. This is how its own tests avoid that.
-            # With Vulkan, Chrome 113 crashes 2 to 6 times per scenario in the emulator for Apple's processors, see crashes().
-            shell("echo '_ --disable-fre --no-first-run --no-default-browser-check --disable-features=Vulkan' > /data/local/tmp/chrome-command-line")
+            # In the emulator for Apple's processors Chrome 113 crashes 2 to 6 times per scenario with Vulkan, see crashes().
+            # The one for x86-64 never did. Without Vulkan its page sometimes came without its buttons, so there it stays on.
+            vulkan = " --disable-features=Vulkan" if shell("getprop", "ro.product.cpu.abi") == "arm64-v8a" else ""
+            shell(f"echo '_ --disable-fre --no-first-run --no-default-browser-check{vulkan}' > /data/local/tmp/chrome-command-line")
             shell("am", "set-debug-app", "--persistent", chrome)
             adb("logcat", "-b", "all", "-c", check=False)
 
