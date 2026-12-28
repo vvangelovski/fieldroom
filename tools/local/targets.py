@@ -35,14 +35,17 @@ INPUTS = {
 }
 NAMES = {"example": "the inspections example", "a": "A, NSH and Rust", "b": "B, Flutter and Rust", "c": "C, Flutter and Dart"}
 
-JOBS = {  # Who checks an app on a platform that this machine doesn't have.
-    ("example", "linux"): "CI job `linux`", ("example", "macos"): "CI job `macos`", ("example", "android"): "CI job `android`",
-    ("a", "linux"): "No CI job packages it", ("a", "macos"): "Job `macos` of renderers.yml", ("a", "android"): "renderers-android.yml",
-}
+
+def lane_job(lane):
+    """The name of a lane's job, as GitHub shows it."""
+    return f"CI job `{lane.replace('/', ' / ')}`"
 
 
 def job(candidate, target):
-    return JOBS.get((candidate, target), "It's archived, and no CI job builds it")
+    """Who checks an app on a platform that this machine doesn't have."""
+    if candidate == "a":
+        return lane_job(f"scenarios/{target}") if target != "linux" else "No CI job packages it"
+    return lane_job(target) if candidate == "example" else "It's archived, and no CI job builds it"
 
 
 def pin(script):
