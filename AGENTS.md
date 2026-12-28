@@ -24,6 +24,8 @@ push. Use CI for independent verification and for platforms you don't have. Repo
 - Features of the client go into `examples/inspections` and the crates. `experiments/renderers/nsh` is only the harness for scenarios and measurements.
 - Don't run the archived Flutter comparison on ordinary changes. `make` refuses it without `ARCHIVED=1`, and [the archive](experiments/renderers/archive/README.md) stays as it is.
 - Keep Rust independent of the renderer. `crates/fieldroom-core/tests/boundary.rs` checks what it depends on.
+- What only decides, without a disk, a thread or a clock, goes into `crates/fieldroom-core/src/portable`. A change there [needs no Mac](docs/local-verification.md#which-change-needs-what).
+  The app has to call that very code. Don't move something in to get around a check.
 - A change to what we say about a platform needs evidence that somebody else can reproduce. An emulator isn't a phone, and an accessibility
   tree read by a test isn't a person with a screen reader.
 - Until [both platform gates](docs/milestones/1-platform-gates.md) passed, no broad work on the client's features.
@@ -32,7 +34,7 @@ push. Use CI for independent verification and for platforms you don't have. Repo
 
 | Path | What |
 |---|---|
-| `crates/fieldroom-core` | What a device stores. Plain Rust. |
+| `crates/fieldroom-core` | What a device stores. Plain Rust. `src/portable` is the same on every platform |
 | `crates/fieldroom-nsh` | The bridge to NSH, and what TSX imports as `fieldroom-nsh` |
 | `examples/inspections` | The example app, its screen tests and the installed-app tests |
 | `django-fieldroom` | The Django package, imported as `fieldroom`, and its tests |
@@ -57,6 +59,7 @@ These are single commands behind them:
 ```sh
 scripts/install-nsh.sh                                      # the pinned nsh, into .nsh-dist
 cargo test -p fieldroom-core                                # seconds, needs nothing else
+cargo test -p fieldroom-core --no-default-features          # only its portable part, without SQLite and std
 cargo fmt --all && cargo clippy --workspace --all-targets
 scripts/test-django.sh                                      # the Django package, with uv
 uvx ruff@0.17.8 check --config django-fieldroom/pyproject.toml django-fieldroom examples/inspections-server
