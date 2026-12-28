@@ -28,6 +28,7 @@ export function Choices(props: {
   label: string;
   options: { value: string; label: string }[];
   value: string | null;
+  disabled?: boolean;
   onChange: (value: string) => void;
 }) {
   return (
@@ -38,8 +39,9 @@ export function Choices(props: {
           {(option) => (
             <Radio
               checked={props.value === option().value}
+              disabled={props.disabled}
               onChange={() => props.onChange(option().value)}
-              class={`group min-h-12 flex-row items-center gap-3 rounded-(--radius) px-2 ${FOCUS}`}
+              class={`group min-h-12 flex-row items-center gap-3 rounded-(--radius) px-2 disabled:opacity-50 ${FOCUS}`}
             >
               <View class="size-5 items-center justify-center rounded-full border-2 border-muted-foreground group-checked:border-primary">
                 <View class="size-2.5 rounded-full group-checked:bg-primary" />
@@ -58,6 +60,7 @@ export function Field(props: {
   label: string;
   value: string;
   maxLength: number;
+  disabled?: boolean;
   onChange: (value: string) => void;
 }) {
   return (
@@ -71,8 +74,9 @@ export function Field(props: {
         value={props.value}
         maxLength={props.maxLength}
         multiline
+        disabled={props.disabled}
         onChange={({ value }) => props.onChange(value)}
-        class="min-h-24 rounded-(--radius) border-2 border-input bg-background p-3 text-base text-foreground focus:border-ring"
+        class="min-h-24 rounded-(--radius) border-2 border-input bg-background p-3 text-base text-foreground disabled:opacity-50 focus:border-ring"
       />
     </View>
   );

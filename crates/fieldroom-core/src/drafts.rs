@@ -10,6 +10,7 @@ use std::{
         mpsc,
     },
     thread,
+    time::Instant,
 };
 
 use rusqlite::{Connection, OptionalExtension, params};
@@ -77,11 +78,13 @@ type Observer = Box<dyn Fn(DraftUpdate) + Send>;
 
 enum Message {
     Save {
+        asked: Instant,
         job_id: String,
         answers: Value,
         done: Saved,
     },
     Observe {
+        asked: Instant,
         id: u64,
         job_id: String,
         observer: Observer,
@@ -109,17 +112,22 @@ pub struct DraftStore {
 impl DraftStore {
     /// Opens the database at `path`, which is made if needed.
     ///
-    /// That happens on the store's own thread. If it fails, everything asked of the store answers
-    /// with the reason.
+    /// That happens on the store's own thread. If it fails, what was asked until then answers with
+    /// the reason. What's asked later tries once more, so a store that was locked by something else
+    /// works again as soon as it isn't. Nothing is tried without being asked.
     pub fn open(path: impl Into<PathBuf>) -> Self {
+        let path = path.into();
+        Self::start(move || schema::open(&path))
+    }
+
+    fn start(open: impl Fn() -> Result<Connection, StoreError> + Send + 'static) -> Self {
         let (messages, inbox) = mpsc::channel();
         let observers = Arc::new(AtomicUsize::new(0));
-        let path = path.into();
         let count = observers.clone();
         // Without a thread, the inbox goes, and every request answers `Closed`.
         let _ = thread::Builder::new()
             .name("fieldroom-store".into())
-            .spawn(move || Worker::new(schema::open(&path), count).run(&inbox));
+            .spawn(move || Worker::new(Box::new(open), count).run(&inbox));
         Self {
             messages,
             observers,
@@ -138,6 +146,7 @@ impl DraftStore {
         done: impl FnOnce(Result<Draft, StoreError>) + Send + 'static,
     ) {
         let message = Message::Save {
+            asked: Instant::now(),
             job_id: job_id.into(),
             answers,
             done: Box::new(done),
@@ -148,7 +157,8 @@ impl DraftStore {
     }
 
     /// Calls `observer` with the draft of a job now, and again after each change that was
-    /// committed, until the returned [`Observation`] is dropped.
+    /// committed, until the returned [`Observation`] is dropped. If the store couldn't be opened, it
+    /// hears the reason, and the draft once a later request opened it.
     ///
     /// It runs on the store's thread, so it should only hand the update on.
     pub fn observe(
@@ -158,6 +168,7 @@ impl DraftStore {
     ) -> Observation {
         let id = self.next_observer.fetch_add(1, Ordering::Relaxed);
         let message = Message::Observe {
+            asked: Instant::now(),
             id,
             job_id: job_id.into(),
             observer: Box::new(observer),
@@ -218,29 +229,85 @@ impl fmt::Debug for Observation {
     }
 }
 
+struct Listener {
+    job_id: String,
+    observer: Observer,
+    /// It heard why the store can't be opened, and not yet what's stored.
+    waiting: bool,
+}
+
 struct Worker {
-    connection: Result<Connection, StoreError>,
-    observers: HashMap<u64, (String, Observer)>,
+    open: Box<dyn Fn() -> Result<Connection, StoreError>>,
+    /// The connection, or why there's none and since when.
+    connection: Result<Connection, (StoreError, Instant)>,
+    observers: HashMap<u64, Listener>,
     count: Arc<AtomicUsize>,
 }
 
 impl Worker {
-    fn new(connection: Result<Connection, StoreError>, count: Arc<AtomicUsize>) -> Self {
-        Self {
-            connection,
+    fn new(open: Box<dyn Fn() -> Result<Connection, StoreError>>, count: Arc<AtomicUsize>) -> Self {
+        let mut worker = Self {
+            connection: Err((StoreError::Closed, Instant::now())),
+            open,
             observers: HashMap::new(),
             count,
+        };
+        worker.connect();
+        worker
+    }
+
+    fn connect(&mut self) {
+        self.connection = (self.open)().map_err(|error| (error, Instant::now()));
+    }
+
+    /// Tries again to open a store that couldn't be, for a request that was made after that.
+    ///
+    /// Each attempt can wait for seconds. One that was made earlier, while the last attempt was
+    /// still waiting, shares its answer. Otherwise a queue of them would wait in turn.
+    fn reconnect(&mut self, asked: Instant) {
+        if !matches!(&self.connection, Err((_, failed)) if asked > *failed) {
+            return;
         }
+        self.connect();
+        if self.connection.is_err() {
+            return;
+        }
+        let waiting: Vec<u64> = self
+            .observers
+            .iter()
+            .filter(|(_, listener)| listener.waiting)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in waiting {
+            self.tell_now(id);
+        }
+    }
+
+    fn connection(&self) -> Result<&Connection, StoreError> {
+        self.connection.as_ref().map_err(|(error, _)| error.clone())
+    }
+
+    /// Tells one observer what's stored.
+    fn tell_now(&mut self, id: u64) {
+        let waiting = self.connection.is_err();
+        let Some(listener) = self.observers.get_mut(&id) else {
+            return;
+        };
+        listener.waiting = waiting;
+        let listener = &self.observers[&id];
+        (listener.observer)(self.read(&listener.job_id));
     }
 
     fn run(mut self, inbox: &mpsc::Receiver<Message>) {
         while let Ok(message) = inbox.recv() {
             match message {
                 Message::Save {
+                    asked,
                     job_id,
                     answers,
                     done,
                 } => {
+                    self.reconnect(asked);
                     let saved = self.save(&job_id, &answers);
                     done(saved.clone());
                     if let Ok(draft) = saved {
@@ -248,15 +315,21 @@ impl Worker {
                     }
                 }
                 Message::Observe {
+                    asked,
                     id,
                     job_id,
                     observer,
                 } => {
-                    let now = self.read(&job_id);
-                    self.observers.insert(id, (job_id, observer));
+                    self.reconnect(asked);
+                    let listener = Listener {
+                        job_id,
+                        observer,
+                        waiting: false,
+                    };
+                    self.observers.insert(id, listener);
                     // Counted before it hears anything, so whoever it tells finds it counted.
                     self.recount();
-                    (self.observers[&id].1)(now);
+                    self.tell_now(id);
                 }
                 Message::Unobserve(id) => {
                     self.observers.remove(&id);
@@ -279,7 +352,7 @@ impl Worker {
     }
 
     fn save(&self, job_id: &str, answers: &Value) -> Result<Draft, StoreError> {
-        let connection = self.connection.as_ref().map_err(Clone::clone)?;
+        let connection = self.connection()?;
         // Committed by hand, although it's one statement. Left to itself, SQLite would commit when
         // the statement is reset, where nobody looks at the error if the disk is full.
         let transaction = connection.unchecked_transaction()?;
@@ -300,7 +373,7 @@ impl Worker {
     }
 
     fn read(&self, job_id: &str) -> DraftUpdate {
-        let connection = self.connection.as_ref().map_err(Clone::clone)?;
+        let connection = self.connection()?;
         let found: Option<(String, i64)> = connection
             .prepare_cached("SELECT answers, version FROM draft WHERE job_id = ?1")?
             .query_row([job_id], |row| Ok((row.get(0)?, row.get(1)?)))
@@ -319,10 +392,88 @@ impl Worker {
     }
 
     fn tell(&self, draft: &Draft) {
-        for (job_id, observer) in self.observers.values() {
-            if *job_id == draft.job_id {
-                observer(Ok(Some(draft.clone())));
+        for listener in self.observers.values() {
+            if listener.job_id == draft.job_id {
+                (listener.observer)(Ok(Some(draft.clone())));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use serde_json::json;
+
+    use super::*;
+
+    const SOON: Duration = Duration::from_secs(10);
+
+    fn locked() -> StoreError {
+        StoreError::Database("database is locked".into())
+    }
+
+    /// A store whose attempts to open are the test's to end. The first channel says that one began,
+    /// and the second whether it finds the store locked.
+    fn scripted(path: PathBuf) -> (DraftStore, mpsc::Receiver<()>, mpsc::Sender<bool>) {
+        let (began, attempts) = mpsc::channel();
+        let (end, ending) = mpsc::channel();
+        let store = DraftStore::start(move || {
+            began.send(()).unwrap();
+            match ending.recv_timeout(SOON).unwrap() {
+                true => Err(locked()),
+                false => schema::open(&path),
+            }
+        });
+        (store, attempts, end)
+    }
+
+    #[test]
+    fn a_store_is_only_opened_again_when_asked_and_once_for_all_that_waited() {
+        let folder = tempfile::tempdir().unwrap();
+        let (store, attempts, end) = scripted(folder.path().join("drafts.sqlite3"));
+        let (answer, answers) = mpsc::channel();
+        let save = |text: &str| {
+            let answer = answer.clone();
+            store.save("17", json!(text), move |saved| {
+                answer.send(saved.map(|draft| draft.answers)).unwrap();
+            });
+        };
+        let (hear, heard) = mpsc::channel();
+
+        attempts.recv_timeout(SOON).unwrap();
+        // All of these are made while the first attempt waits.
+        let _observation = store.observe("17", move |update| {
+            hear.send(update.map(|draft| draft.map(|draft| draft.answers)))
+                .unwrap();
+        });
+        for text in ["a", "ab", "abc"] {
+            save(text);
+        }
+        end.send(true).unwrap();
+        for _ in 0..3 {
+            assert_eq!(answers.recv_timeout(SOON).unwrap(), Err(locked()));
+        }
+        assert_eq!(heard.recv_timeout(SOON).unwrap(), Err(locked()));
+        assert!(attempts.try_recv().is_err(), "nobody asked for a second");
+
+        // One more request is one more attempt, also if that fails again.
+        save("abcd");
+        attempts.recv_timeout(SOON).unwrap();
+        end.send(true).unwrap();
+        assert_eq!(answers.recv_timeout(SOON).unwrap(), Err(locked()));
+
+        save("abcde");
+        attempts.recv_timeout(SOON).unwrap();
+        end.send(false).unwrap();
+        assert_eq!(answers.recv_timeout(SOON).unwrap(), Ok(json!("abcde")));
+        // What was stored when it opened, then the save.
+        assert_eq!(heard.recv_timeout(SOON).unwrap(), Ok(None));
+        assert_eq!(heard.recv_timeout(SOON).unwrap(), Ok(Some(json!("abcde"))));
+
+        save("abcdef");
+        assert_eq!(answers.recv_timeout(SOON).unwrap(), Ok(json!("abcdef")));
+        assert!(attempts.try_recv().is_err(), "it's open");
     }
 }

@@ -142,6 +142,43 @@ fn a_store_of_a_newer_app_is_left_alone() {
     assert_eq!(draft.answers, json!("kept"));
 }
 
+/// Another process that writes: SQLite's own lock, held until it's dropped.
+fn write_lock(path: &Path) -> rusqlite::Connection {
+    let other = rusqlite::Connection::open(path).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    other
+}
+
+/// Takes as long as the store waits for the lock, which is the time that people get.
+#[test]
+fn a_store_locked_while_it_opens_works_once_the_lock_is_gone() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("drafts.sqlite3");
+    let store = DraftStore::open(&path);
+    save(&store, "17", json!("before")).unwrap();
+    store.close();
+
+    let lock = write_lock(&path);
+    let store = DraftStore::open(&path);
+    let (_observation, updates) = observe(&store, "17");
+    let Err(StoreError::Database(reason)) = updates.recv_timeout(SOON).unwrap() else {
+        panic!("read below the lock");
+    };
+    assert!(reason.contains("locked"), "{reason}");
+    drop(lock);
+
+    // The same store in the same process, asked again.
+    assert_eq!(read(&store, "17").unwrap().answers, json!("before"));
+    // Who heard the failure hears what is stored too, without asking.
+    assert_eq!(next(&updates).unwrap().answers, json!("before"));
+    assert_eq!(save(&store, "17", json!("after")).unwrap().version, 2);
+    store.close();
+    assert_eq!(
+        read(&DraftStore::open(&path), "17").unwrap().answers,
+        json!("after")
+    );
+}
+
 const CHILD: &str = "FIELDROOM_TEST_STORE";
 
 /// Not a test by itself: `killing_the_app_loses_nothing_it_called_saved` runs it as a process.
