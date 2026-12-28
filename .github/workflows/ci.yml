@@ -1,21 +1,58 @@
 # The tests of the core and of the Django package, then the example app on each platform: its screen tests, and the packaged app
 # used with the keyboard, killed and started again. What a job doesn't check isn't supported.
+#
+# `plan` says which jobs a change needs, with tools/local/plan.py, and `result` fails unless exactly those ran and passed. It's
+# the one to require. At night, and when somebody starts it by hand, everything runs. See docs/local-verification.md.
 name: CI
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "23 1 * * *"
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request replaces the run before. On main each push is compared only with the one before it, so
+  # each has to end, and nothing ends a full run.
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_TARGET_DIR: ${{ github.workspace }}/target
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lanes: ${{ steps.plan.outputs.lanes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # To find where the branch left main.
+          filter: blob:none
+      # The variable is a repository setting for when the plan isn't trusted. Nothing sets it.
+      - id: plan
+        run: python3 tools/local/plan.py ci
+        env:
+          FIELDROOM_CI_FULL: ${{ vars.FIELDROOM_CI_FULL }}
+
+  # Links, the table of these jobs, the frozen archive, and the tests of the local workflow and the plan.
+  documents:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/local documents
+
   core:
+    needs: plan
+    if: contains(needs.plan.outputs.lanes, '"core"')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -29,10 +66,10 @@ jobs:
       - run: cargo test -p fieldroom-core --locked
       # The oldest Rust that Cargo.toml promises.
       - run: cargo +1.97 check -p fieldroom-core --locked
-      # The local workflow's own tests: docs/local-verification.md.
-      - run: python3 -m unittest discover -s tools/local
 
   django:
+    needs: plan
+    if: contains(needs.plan.outputs.lanes, '"django"')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -60,6 +97,8 @@ jobs:
         env: *postgresql
 
   linux:
+    needs: plan
+    if: contains(needs.plan.outputs.lanes, '"linux"')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -103,6 +142,8 @@ jobs:
           path: pictures
 
   macos:
+    needs: plan
+    if: contains(needs.plan.outputs.lanes, '"macos"')
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -148,6 +189,8 @@ jobs:
           path: pictures
 
   android:
+    needs: plan
+    if: contains(needs.plan.outputs.lanes, '"android"')
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -213,3 +256,35 @@ jobs:
             ~/.cargo/registry
             target
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  scenarios:
+    needs: plan
+    if: contains(needs.plan.outputs.lanes, '"scenarios/')
+    permissions:
+      contents: read
+      actions: read # To hand the packages from one job to the next.
+    uses: ./.github/workflows/renderers.yml
+    with:
+      lanes: ${{ needs.plan.outputs.lanes }}
+
+  gates:
+    needs: plan
+    if: contains(needs.plan.outputs.lanes, '"gates/')
+    uses: ./.github/workflows/platform-gates.yml
+    with:
+      lanes: ${{ needs.plan.outputs.lanes }}
+
+  # Always, also after a failure or a cancellation: a skipped job would count as passed where it's required.
+  result:
+    needs: [plan, documents, core, django, linux, macos, android, scenarios, gates]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/local/plan.py judge
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

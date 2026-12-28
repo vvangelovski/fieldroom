@@ -1,29 +1,25 @@
 # The scenarios of experiments/renderers on the NSH client, A, on macOS and Android: more than ci.yml asks
-# of the example. It runs when something changed that A is made of. The Flutter clients of the closed study
-# aren't built here. Their workflows are in experiments/renderers/archive.
+# of the example. ci.yml calls it with the plan's lanes, and by hand it runs them all. The Flutter clients of the closed
+# study aren't built here. Their workflows are in experiments/renderers/archive.
 name: NSH scenarios
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "crates/**"
-      - "Cargo.*"
-      - "scripts/install-nsh.sh"
-      - "examples/inspections/src/**"
-      - "experiments/renderers/build.sh"
-      - "experiments/renderers/fixtures/**"
-      - "experiments/renderers/nsh/**"
-      - "experiments/renderers/rust/**"
-      - "experiments/renderers/server/**"
-      - "experiments/renderers/tests/**"
-      - "!**/*.md"
-      - ".github/workflows/renderers*.yml"
+  workflow_call:
+    inputs:
+      lanes:
+        description: What tools/local/plan.py chose, as JSON. Without it, everything runs
+        type: string
+        required: true
+    outputs: # For the job `result` of ci.yml.
+      cores:
+        value: ${{ jobs.cores.result }}
+      android:
+        value: ${{ jobs.android.result }}
+      macos:
+        value: ${{ jobs.macos.result }}
 permissions:
   contents: read
   actions: read # To hand the packages from one job to the next.
-concurrency:
-  group: renderers-all-${{ github.ref }}
-  cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: "0"
 defaults:
@@ -32,6 +28,7 @@ defaults:
 jobs:
   # What needs no installed app: the cores with their stores, and the offline command.
   cores:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"scenarios/cores"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -43,9 +40,11 @@ jobs:
       - run: python3 tests/offline.py "$RUNNER_TEMP/offline-rust.json" rust/target/debug/commands
 
   android:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"scenarios/android"') }}
     uses: ./.github/workflows/renderers-android.yml
 
   macos:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"scenarios/macos"') }}
     runs-on: macos-15
     timeout-minutes: 75
     steps:

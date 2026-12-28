@@ -297,6 +297,48 @@ class InCI(Case):
         self.assertFalse([line for line in said.getvalue().splitlines() if line.lstrip().startswith("::")])
 
 
+class Workflows(unittest.TestCase):
+    """What the workflows do with the plan. They're read as text, because Python has no YAML of its own."""
+
+    def jobs(self, file):
+        body = (WORKFLOWS / file).read_text().split("\njobs:\n", 1)[1]
+        parts = re.split(r"^  ([\w-]+):\n", body, flags=re.MULTILINE)
+        return dict(zip(parts[1::2], parts[2::2]))
+
+    def test_each_lane_is_a_job_that_asks_for_that_lane(self):
+        ci, called = self.jobs("ci.yml"), {"scenarios": "renderers.yml", "gates": "platform-gates.yml"}
+        for lane in plan.LANES:
+            group, _, job = lane.partition("/")
+            if not job:
+                self.assertIn(f"    needs: plan\n    if: contains(needs.plan.outputs.lanes, '\"{lane}\"')\n", ci[lane])
+                continue
+            self.assertIn(f"    needs: plan\n    if: contains(needs.plan.outputs.lanes, '\"{group}/')\n", ci[group])
+            self.assertIn(f"uses: ./.github/workflows/{called[group]}\n", ci[group])
+            self.assertIn("lanes: ${{ needs.plan.outputs.lanes }}", ci[group])
+            self.assertIn(f"    if: ${{{{ !inputs.lanes || contains(inputs.lanes, '\"{lane}\"') }}}}\n", self.jobs(called[group])[job])
+            self.assertIn(f"      {job}:\n        value: ${{{{ jobs.{job}.result }}}}\n", (WORKFLOWS / called[group]).read_text())
+        for group, file in called.items():
+            self.assertEqual({f"{group}/{job}" for job in self.jobs(file)}, {lane for lane in plan.LANES if lane.startswith(f"{group}/")})
+
+    def test_the_result_waits_for_every_job_and_always_runs(self):
+        ci = self.jobs("ci.yml")
+        result = ci.pop("result")
+        self.assertEqual(re.search(r"needs: \[(.*)\]", result).group(1).split(", "), list(ci))
+        self.assertIn("    if: always()\n", result)
+        self.assertEqual(set(ci), {"plan", plan.ALWAYS, *(lane.split("/")[0] for lane in plan.LANES)})
+        self.assertNotIn("    if:", ci["plan"].split("steps:")[0] + ci[plan.ALWAYS].split("steps:")[0])
+
+    def test_nothing_else_starts_by_itself_or_forgives(self):
+        for file in WORKFLOWS.glob("*.y*ml"):
+            text = file.read_text()
+            self.assertNotIn("continue-on-error", text, file.name)
+            self.assertNotIn("pull_request_target", text, file.name)
+            starts = text.split("\njobs:\n")[0]
+            self.assertNotIn("    paths", starts, file.name)
+            if file.name != "ci.yml":
+                self.assertNotRegex(starts, r"(?m)^  (push|pull_request|schedule):", file.name)
+
+
 class Times(unittest.TestCase):
     """What ci_times.py makes of GitHub's answers."""
 

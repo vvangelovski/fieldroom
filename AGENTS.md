@@ -45,7 +45,14 @@ push. Use CI for independent verification and for platforms you don't have. Repo
 
 ## Commands
 
-`make verify` runs what a change needs. These are the single commands behind it:
+```sh
+make fast               # while you work: seconds for Django and the core
+make verify-changed     # before a push: all that the change needs, and what this machine can't check
+make plan               # only says which checks those are, and why
+make verify FULL=1      # everything that this machine can do
+```
+
+These are single commands behind them:
 
 ```sh
 scripts/install-nsh.sh                                      # the pinned nsh, into .nsh-dist
@@ -67,12 +74,15 @@ nsh test examples/inspections --target linux --headless     # or macos, android
 
 Start with [the local workflow](docs/local-verification.md). `make doctor` says what this machine can do.
 
-- While you work, run the smallest checks that exercise your change. Before an authorized push, run `make verify`: it builds and tests every
-  affected target that this machine has. For a change to an app, install and use the actual build (`make test-installed`).
+- While you work, run `make fast`. Before an authorized push, run `make verify-changed`: it checks, builds and tests every affected target that this
+  machine has. `INCOMPLETE` means that something wasn't checked, so say what. For a change to an app, install and use the actual build (`make test-installed`).
 - For a claim about feasibility or performance, measure on one machine (`make benchmark`), and say that it was one client.
 - Fix what fails here before you push, and run the affected checks again. Don't push intermediate changes just to start CI. It's for
   independent verification, the platforms you don't have, and regressions. Keep its required checks as they are.
 - Say what couldn't be checked, and which job covers it. Skipped, blocked and not run are never a pass. Report what still fails.
+- [One table](docs/local-verification.md#which-change-needs-what) decides which checks a change needs, here and in CI: `ROUTES` in `tools/local/plan.py`. **New code needs a
+  route and a case in `tools/local/test_plan.py`, in the same pull request.** Leave out a platform only if the code shows that it can't be affected. When unsure, take them all.
+- Never give a workflow other than `ci.yml` its own trigger or path filter, and never make the job `result` milder to get a green run.
 - A new target, or a changed build or CI command, changes its local equivalent, the guide and its table of jobs in the same pull request.
 - Put the local evidence in the pull request. The guide has a short form for it.
 

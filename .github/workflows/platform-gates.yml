@@ -1,27 +1,31 @@
 # The two proofs of ADR 7, on installed apps: a secret in the system's own store, and signing in with the system's
 # browser at a test identity service that runs in the job. Only made-up people, and no secret of this repository.
+# ci.yml calls it with the plan's lanes, and by hand it runs them all.
 name: Platform gates
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "experiments/platform/**"
-      - "experiments/renderers/tests/device*"
-      - "examples/inspections/src/ui/**"
-      - "scripts/install-nsh.sh"
-      - ".github/workflows/platform-gates.yml"
-      - "!**/*.md"
+  workflow_call:
+    inputs:
+      lanes:
+        description: What tools/local/plan.py chose, as JSON. Without it, everything runs
+        type: string
+        required: true
+    outputs: # For the job `result` of ci.yml.
+      session:
+        value: ${{ jobs.session.result }}
+      macos:
+        value: ${{ jobs.macos.result }}
+      android:
+        value: ${{ jobs.android.result }}
 permissions:
   contents: read
-concurrency:
-  group: platform-gates-${{ github.ref }}
-  cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: "0"
   IDENTITY_PYTHON: ${{ github.workspace }}/.identity/bin/python
 jobs:
   # The rules, without an app: against the real service, and Linux's own store.
   session:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"gates/session"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -41,6 +45,7 @@ jobs:
             cargo test --locked --features system-store --test store'
 
   macos:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"gates/macos"') }}
     runs-on: macos-15
     timeout-minutes: 75
     env:
@@ -91,6 +96,7 @@ jobs:
           path: results
 
   android:
+    if: ${{ !inputs.lanes || contains(inputs.lanes, '"gates/android"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
