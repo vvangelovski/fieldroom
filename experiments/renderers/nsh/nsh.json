@@ -1,0 +1,12 @@
+{
+  "name": "Renderer A",
+  "id": "org.fieldroom.renderer-a",
+  "version": "0.0.1",
+  "build": 1,
+  "capabilities": { "windows": { "kinds": ["normal"], "max": 1 } },
+  "android": { "allowBackup": false },
+  "dependencies": {
+    "fieldroom-nsh": { "path": "../../../crates/fieldroom-nsh" },
+    "experiment-nsh": { "path": "ext/experiment-nsh" }
+  }
+}

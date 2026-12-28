@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "experiment-nsh",
+      "version": "0.0.0",
+      "path": "ext/experiment-nsh",
+      "module": "experiment-nsh"
+    },
+    {
+      "name": "fieldroom-nsh",
+      "version": "0.0.0",
+      "path": "../../../crates/fieldroom-nsh",
+      "module": "fieldroom-nsh"
+    }
+  ]
+}
