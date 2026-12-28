@@ -23,6 +23,8 @@ For people and coding agents alike. [The design](docs/fieldroom-design.md) is th
 | `crates/fieldroom-core` | What a device stores. Plain Rust. |
 | `crates/fieldroom-nsh` | The bridge to NSH, and what TSX imports as `fieldroom-nsh` |
 | `examples/inspections` | The example app, its screen tests and the installed-app tests |
+| `django-fieldroom` | The Django package, imported as `fieldroom`, and its tests |
+| `examples/inspections-server` | The Django project that the tests use |
 | `docs/adr`, `docs/milestones` | Decisions, and what was shown on which platform |
 
 ## Commands
@@ -31,6 +33,8 @@ For people and coding agents alike. [The design](docs/fieldroom-design.md) is th
 scripts/install-nsh.sh                                      # the pinned nsh, into .nsh-dist
 cargo test -p fieldroom-core                                # seconds, needs nothing else
 cargo fmt --all && cargo clippy --workspace --all-targets
+scripts/test-django.sh                                      # the Django package, with uv
+uvx ruff@0.17.8 check --config django-fieldroom/pyproject.toml django-fieldroom examples/inspections-server
 nsh check examples/inspections                              # the crate, and the screens' types
 nsh test examples/inspections --target linux --headless     # or macos, android
 ```

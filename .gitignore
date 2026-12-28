@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 .nsh-dist/
 pictures/
+*.sqlite3
+uv.lock

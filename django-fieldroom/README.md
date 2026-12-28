@@ -1,0 +1,51 @@
+# django-fieldroom
+
+The server's side of [Fieldroom](../README.md): declare what a native app may show, and what people may do with it.
+
+**It can't be used yet.** You can declare resources and have them checked. There is no HTTP, nothing is published on PyPI, and names can
+still change.
+
+## Declare a resource
+
+Add `"fieldroom"` to `INSTALLED_APPS` and write a `fieldroom.py` in your app. It's found by its name, like `admin.py`. This is
+[the example's](../examples/inspections-server/jobs/fieldroom.py), without imports:
+
+```python
+class InspectionForm(forms.Form):
+    result = forms.ChoiceField(choices=Inspection.Result.choices)
+    notes = forms.CharField(required=False, max_length=1000, widget=forms.Textarea)
+
+
+@site.register
+class MyJobs(Resource):
+    key = "jobs"
+    model = WorkOrder
+    fields = ("asset_label", "due_at", "status")
+
+    def get_queryset(self, request):
+        return WorkOrder.objects.assigned_to(request.user)
+
+    @Action(key="inspect", form=InspectionForm, offline=True)
+    def inspect(self, request, job, cleaned_data):
+        record_inspection(job=job, actor=request.user, **cleaned_data)
+```
+
+- **Only what `fields` names leaves the server**, and only for the records that `get_queryset()` returns. Neither has a default.
+- **The model needs a whole number that every write advances**, called `revision` unless you say otherwise. It keeps somebody from overwriting a
+  change they haven't seen. That includes writes in the admin, `queryset.update()` and `bulk_update()`, which don't call `save()`.
+- **The action calls your service**, which decides if the change is allowed.
+- Raise an action's `version` when the same answers would mean something else.
+
+`manage.py check` refuses what can't work.
+
+| | Supported now |
+|---|---|
+| Fields of records | Text, UUIDs, whole numbers up to 32 bits, booleans, dates, times, and choices. No relations. |
+| Fields of forms | Text, choice, boolean and date, with one of Django's own visible widgets |
+
+A required form field that isn't in the table is an error. One that's optional is left out of the app, with a warning.
+
+## Test
+
+`scripts/test-django.sh`, from the repository's folder, needs [uv](https://docs.astral.sh/uv/). It runs on Python 3.10 with Django 5.2, or on what you name:
+`scripts/test-django.sh 3.14 6.1`.
