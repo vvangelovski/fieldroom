@@ -116,3 +116,30 @@ On SQLite it skips the tests of commands that meet. To run them, name a PostgreS
 docker run --rm -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16
 FIELDROOM_DB=postgresql PGHOST=localhost PGUSER=postgres scripts/test-django.sh
 ```
+
+## Optional maintenance lab experiments
+
+With Engineroom's request API registered first, import
+`FromEngineroom` from `fieldroom.engineroom`. Declare the model, mobile
+fields, resource key and a narrow mobile queryset as usual. Set
+`offline = ("inspect",)` to reuse only that version 1 form and handler.
+Supply a trusted request.workspace before discovery and execution.
+The server checks permission again on submission. Keep manual actions for
+forms whose cleaned values cannot be rebound, including native photo fields.
+Installing this adapter registers nothing by itself.
+
+The experimental browser script at `fieldroom/outbox.js` in Django static
+files exposes `FieldroomOutbox(scope, stage, send)` as a class. Construct it
+with a distinct scope per workspace, user and resource. Save one submission
+per record with `await box.save(record, action, answers, file)`. After restart,
+iterate `await box.list()` and call `await box.flush(item)` on retry.
+The application supplies an idempotent stage callback returning extra answer
+fields and a send callback returning a Fieldroom receipt. Both must reject
+failed requests. The upload receipt replaces the file before submission.
+A retry sends the same command id. Only a matching acceptance clears it.
+
+This experiment needs HTTPS or localhost, IndexedDB and Web Locks. The
+browser can evict local data. The queue is unencrypted and does not manage
+identity, logout or conflicts. Use synthetic data. The lab retries whole
+uploads, with no partial byte resume. See the
+[maintenance example](https://github.com/vvangelovski/django-roomkit/tree/main/examples/maintenance).

@@ -54,6 +54,13 @@ class Resource:
         """
         return True
 
+    def snapshot_actions(self, request, records):
+        """Allowed action names per primary key. Commands check permission independently."""
+        return {
+            record.pk: [a.key for a in self.get_actions() if self.has_action_permission(request, record, a)]
+            for record in records
+        }
+
     @classmethod
     def get_label(cls):
         return str(cls.label or capfirst(cls.model._meta.verbose_name_plural))

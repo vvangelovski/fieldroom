@@ -19,6 +19,7 @@ def build_snapshot(site, resource, request):
         raise ProtocolError(
             "too_many_records", f"More than {MAX_RECORDS} records are assigned to you.", limit=MAX_RECORDS
         )
+    actions = resource.snapshot_actions(request, records)
     fields = [resource.model._meta.get_field(name) for name in resource.fields]
     return {
         "resource": resource.key,
@@ -26,16 +27,14 @@ def build_snapshot(site, resource, request):
         "manifest_revision": build_manifest(site, request)["revision"],
         **describe_account(site, request),
         "taken_at": encode_time(taken_at),
-        "records": [_encode_record(resource, request, record, fields) for record in records],
+        "records": [_encode_record(resource, record, fields, actions.get(record.pk, [])) for record in records],
     }
 
 
-def _encode_record(resource, request, record, fields):
+def _encode_record(resource, record, fields, actions):
     return {
         "id": str(record.pk),
         "revision": str(getattr(record, resource.revision_field)),
         "values": {field.name: encode_value(getattr(record, field.attname), model_kind(field)) for field in fields},
-        "actions": [
-            action.key for action in resource.get_actions() if resource.has_action_permission(request, record, action)
-        ],
+        "actions": actions,
     }
