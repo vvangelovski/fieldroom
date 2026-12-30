@@ -23,11 +23,21 @@ class FieldroomOutbox {
     });
   }
   list() { return this.access("getAll"); }
+  checkTarget(row) {
+    const {id, record, body} = row;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    if (typeof body.incarnation !== "string" || !uuid.test(body.incarnation) ||
+        body.incarnation !== record.incarnation || record.id !== id ||
+        typeof body.base_revision !== "string" || !body.base_revision ||
+        body.base_revision !== record.revision)
+      throw Error("Unverified original record. Keep this submission for review.");
+  }
   async save(record, action, answers, photo = null, version = 1) {
     const item = {id:String(record.id), record, action, photo, body:{
       command_id:crypto.randomUUID(), action_version:version,
-      base_revision:record.revision, answers
+      incarnation:record.incarnation, base_revision:record.revision, answers
     }};
+    this.checkTarget(item);
     await this.access("add", item);
     return item;
   }
@@ -36,9 +46,11 @@ class FieldroomOutbox {
     return navigator.locks.request("fieldroom/" + item.body.command_id, async () => {
       const row = (await this.list()).find(x => x.body.command_id === item.body.command_id);
       if (!row) return;
+      // Never fill legacy rows from a new snapshot, even after restart.
+      this.checkTarget(row);
       let flags = row.photo ? 1 : row.staged ? 2 : 0;
       if (this.decide(flags) === 1) {
-        const patch = await this.stage(row);
+        const patch = await this.stage(structuredClone(row));
         Object.assign(row.body.answers, patch);
         row.photo = null;
         row.staged = true;
@@ -46,7 +58,7 @@ class FieldroomOutbox {
         await this.access("put", row);
       }
       if (this.decide(flags) !== 2) throw Error("Not ready");
-      const receipt = await this.send(row);
+      const receipt = await this.send(structuredClone(row));
       flags |= 4;
       if (receipt.outcome === "accepted") flags |= 8;
       if (receipt.command_id === row.body.command_id) flags |= 16;
