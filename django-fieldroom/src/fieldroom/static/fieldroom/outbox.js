@@ -48,17 +48,29 @@ class FieldroomOutbox {
       if (!row) return;
       // Never fill legacy rows from a new snapshot, even after restart.
       this.checkTarget(row);
-      let flags = row.photo ? 1 : row.staged ? 2 : 0;
+      let flags = row.staged ? 2 : row.photo ? 1 : 0;
       if (this.decide(flags) === 1) {
         const patch = await this.stage(structuredClone(row));
         Object.assign(row.body.answers, patch);
-        row.photo = null;
         row.staged = true;
         flags = 2;
         await this.access("put", row);
       }
       if (this.decide(flags) !== 2) throw Error("Not ready");
-      const receipt = await this.send(structuredClone(row));
+      // Send only the prepared envelope. Keep the original file on disk until acceptance.
+      const submit = () => this.send(structuredClone({...row, photo:null}));
+      let receipt;
+      try {
+        receipt = await submit();
+      } catch (error) {
+        const code = error?.error?.code ?? error?.code;
+        if (code !== "attachments_missing" || !row.staged || !row.photo) throw error;
+        // One recovery attempt per flush. A changed answer requires human review.
+        const patch = await this.stage(structuredClone(row));
+        if (JSON.stringify({...row.body.answers, ...patch}) !== JSON.stringify(row.body.answers))
+          throw Error("Upload answers changed. Keep this submission for review.");
+        receipt = await submit();
+      }
       flags |= 4;
       if (receipt.outcome === "accepted") flags |= 8;
       if (receipt.command_id === row.body.command_id) flags |= 16;
