@@ -105,7 +105,7 @@ Two things can't be checked. If you order by something that a record has several
 by a window function in a scope that also joins several rows to a record, since a record could be missing then. `Exists()` avoids the join.
 
 A command is done once, however often it's sent. Its receipt is stored in the same transaction as your change, so `migrate` adds a table.
-[Record 10](../docs/adr/0010-receipts.md) has the order in which things are checked. **Use PostgreSQL** where two people can change the same
+[Record 14](../docs/adr/0014-command-intent.md) has the order in which things are checked. **Use PostgreSQL** where two people can change the same
 record: SQLite can't lock a row.
 
 ## Test
@@ -133,12 +133,16 @@ Installing this adapter registers nothing by itself.
 
 The experimental browser script at `fieldroom/outbox.js` in Django static
 files exposes `FieldroomOutbox(scope, stage, send)` as a class. Construct it
-with a distinct scope per workspace, user and resource. Save one submission
+with `{name, workspace, account_id, resource}` from the original authenticated
+context. Use a distinct stable database name per server, workspace, account
+and resource. A legacy name string alone allows listing for recovery. Save one submission
 per record with `await box.save(record, action, answers, file)`. After restart,
 iterate `await box.list()` and call `await box.flush(item)` on retry.
-The application supplies an idempotent stage callback returning extra answer
-fields and a send callback returning a Fieldroom receipt. Both must reject
-failed requests. The queue retains the original file until acceptance. When
+The application supplies an idempotent stage callback returning no changes
+to the answers and a send callback returning a Fieldroom receipt. Both must reject
+failed requests. For a single Blob, omit `answers.photos` at save. The queue
+computes its digest before saving and retains the original file until acceptance.
+Send `row.body` to the stored resource, id and action on the original server. When
 Django asks for missing attachments, reject with the parsed error body or an
 error carrying `code: "attachments_missing"`. Flush stages the retained file
 once more and retries the same envelope once. A changed answer, another
@@ -176,10 +180,23 @@ and client stores together. Before applying `fieldroom.0003_account_rotation`:
   key reuse. Invalidate sessions and finish outstanding requests before
   changing account ownership.
 
-A receipt lookup confirms a command id within its scope. If two different
-requests were accidentally assigned the same id, stop both automatic retries
-and inspect the original command and authoritative audit trail. A GET alone
-cannot identify which answers were accepted. Preserve both sets of answers.
+## Receipt and photo upgrade
+
+Follow the rollout below, including irreversible migrations
+`fieldroom.0004_receipt_incarnation` and, for inspections, `jobs.0004_transactional_photos`.
+Deploy the [new envelope and lookup header](../protocol/README.md#commands)
+together. Old receipt ids stay reserved with a null incarnation. Never infer
+their target from today's row or backfill an intent from a retry. If commands
+share an id, hold both for audit. Preserve all originals and their attachments.
+
+Use one writable database for all resources sharing a command namespace.
+Existing claims on other configured aliases are checked, but simultaneous
+claims across databases cannot be serialized. Keep workspace ids stable and
+never recycle them. Keep tenant and actor filters in `get_receipt_queryset`,
+which defaults to the resource query. Include completed work only where
+authorized. Current action permission still applies. Deletion history requires
+explicit `has_deleted_receipt_permission` and an absent key. Inspections allows
+the original scoped actor while that key is absent. A replacement blocks replay.
 
 ## Incarnation rollout and recovery
 
@@ -202,7 +219,7 @@ This is a breaking change to the unreleased v1 command envelope. The HTTP path s
    in `box.list()` and blocks another submission for that id. Flush stops before staging
    or sending it. Keep the original account and workspace isolated.
 4. For uncertain work, look up the original command id under its original account and
-   workspace. Old receipts remain readable. A matching acceptance confirms only that
+   workspace with the stored intent. Older claims require manual audit. A matching acceptance confirms only that
    past operation. A missing receipt cannot rule out an in-flight write. Preserve the row,
    answers and remaining files while an operator checks the original job and audit history.
    Never add a guessed UUID, edit a queued command, discard the queue or automatically

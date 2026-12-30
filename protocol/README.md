@@ -15,7 +15,7 @@ All below the address where a project puts Fieldroom, such as `/fieldroom/`.
 | `GET v1/resources/{key}` | [`snapshot.json`](v1/snapshot.json): every record this account may see, or an error if there are too many. Never a part of them. |
 | `POST v1/resources/{key}/{id}/actions/{action}` | A command and its receipt, [`command.json`](v1/command.json) |
 | `PUT v1/resources/{key}/attachments/{sha256}` | Takes the bytes of one photo, see [Photos](#photos) |
-| `GET v1/commands/{command_id}` | The same receipt again, for the account that sent the command |
+| `GET v1/commands/{command_id}` | Authorized receipt lookup with the original `Fieldroom-Intent` header |
 
 ## Rules
 
@@ -50,12 +50,23 @@ left out, and so is its answer.
 
 ## Commands
 
-- The id is a new random UUID, in lowercase. A retry sends the same id with exactly the same content. The server then does it at most once, and
-  answers with the receipt of the first time.
-- A receipt says that something happened. What the record looks like now is in the next snapshot. `revision` is `null` if the action removed the record.
-- `not_found` for a receipt means that the command wasn't handled **yet**. It may still be on its way, so it isn't safe to give it up.
-  [That needs a request of its own](../docs/design-review.md#an-uncertain-command-cant-be-given-up-by-asking-for-its-receipt), which comes
-  with milestone 2.
+- Save the original manifest workspace and `account.id` as `workspace` and `account_id`
+  with the snapshot. Generate a lowercase command UUID once. Keep the target and
+  entire body unchanged through staging, restart and retry.
+- Compute `intent` as lowercase SHA-256 hex of the UTF-8 JSON array
+  `["fieldroom.v1", resource_key, record_id, action_key, command]`. Use string keys
+  and a string id. Include every command member. Sort object keys recursively by
+  Unicode code point, preserve array order and omit whitespace. Use literal Unicode
+  and JSON string escaping as in Python `json.dumps(value, ensure_ascii=False,
+  sort_keys=True, separators=(",", ":"))`. Only integer JSON numbers are allowed.
+  Stay within safe integers in browsers. The [example](v1/command.json) uses
+  `jobs`, `17`, `inspect`.
+- Require matching command id, intent and accepted outcome before clearing work.
+  Send the original digest in `Fieldroom-Intent` on GET. An authorized identical
+  retry returns the original receipt. Its revision describes the past operation
+  and is null after deletion. Refresh the snapshot for current state.
+- A lookup returning `not_found` is inconclusive. The write could still be in
+  flight, inaccessible, ambiguous or for a retired identity. Preserve the queue.
 - A command that was refused has no receipt. Only what was done has one.
 - The `Content-Type` is `application/json`.
 - `action_version` is the version of the form that the person filled in, also if there's a newer one by now.

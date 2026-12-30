@@ -16,9 +16,10 @@ curl -H "Authorization: Bearer development-ana" http://localhost:8000/fieldroom/
 curl -H "Authorization: Bearer development-ana" http://localhost:8000/fieldroom/v1/resources/jobs
 
 # For job 1 at revision 1, replace INCARNATION with its UUID from that snapshot.
+# Use account.id from the manifest for ACCOUNT_ID and its workspace here.
 # Send the identical command twice to repeat the receipt.
 curl -H "Authorization: Bearer development-ana" -H "Content-Type: application/json" \
-  -d '{"command_id": "74f54bc7-a280-4f97-9da7-63d7d51908a8", "incarnation": "INCARNATION", "base_revision": "1", "action_version": 1, "answers": {"result": "pass"}}' \
+  -d '{"workspace":"default","account_id":"ACCOUNT_ID","command_id": "74f54bc7-a280-4f97-9da7-63d7d51908a8", "incarnation": "INCARNATION", "base_revision": "1", "action_version": 1, "answers": {"result": "pass"}}' \
   http://localhost:8000/fieldroom/v1/resources/jobs/1/actions/inspect
 
 # A photo for job 2. Its command names the digest: "answers": {"result": "pass", "photos": ["<digest>"]}
@@ -26,7 +27,7 @@ curl -H "Authorization: Bearer development-ana" -T photo.jpg \
   "http://localhost:8000/fieldroom/v1/resources/jobs/attachments/$(sha256sum < photo.jpg | cut -d ' ' -f 1)"
 ```
 
-The photos are in the admin, with their inspection. They're stored in `media`, which has no address of its own.
+The photos are in the admin, with their inspection. New photos live in the database. Keep legacy media private.
 
 Before upgrading an existing deployment, follow [incarnation rollout and recovery](../../django-fieldroom/README.md#incarnation-rollout-and-recovery).
 
@@ -45,17 +46,29 @@ write between the rebuild and restoration. Verify both `jobs_immutable` and
 stop and reconcile with the pre-migration backup. An already reused reserved
 token cannot be detected from the current row alone.
 
-The example stores accepted images in Django storage. Database rollback
-restores the staged upload but cannot remove a file already written. Keep
-storage private and reconcile unreferenced files with committed records
-and active uploads before removal. See [ADR 11](../../docs/adr/0011-photos-go-before-their-command.md).
+## Photo recovery
+
+Follow the [receipt upgrade](../../django-fieldroom/README.md#receipt-and-photo-upgrade).
+Back up private media with the database. Migration 0004 retains existing file
+names in the same column. Verify an old and a new photo through authorized
+admin access. Restore both stores together if migration fails. Reconcile
+later accepted writes before restoring an earlier backup.
+
+New inspection bytes commit with the row. Outer rollback restores staging
+and discards the new bytes. Retry the identical command. No storage cleanup
+job is needed for these writes. Older rollbacks may have left orphan files.
+Stop writers, inventory every storage consumer, check committed references,
+pending uploads, backups and creation logs. Preserve anything shared or of
+uncertain ownership. Only remove a proven orphan under exclusive control
+after backup and a fresh reference check. Record the exact object version
+and treat an already absent object as resolved. Never sweep by prefix or age.
 
 From `django-fieldroom` with Django installed, run the focused SQLite checks
 in separate processes.
 
 ```sh
 export FIELDROOM_DB=sqlite PYTHONPATH=src:.
-python -m django test --settings=tests.settings tests.test_recovery tests.test_incarnation tests.test_example
+python -m django test --settings=tests.settings tests.test_hardening tests.test_recovery tests.test_incarnation tests.test_example
 python -m tests.recovery_upgrade
 python -m tests.upgrade_identity
 ```
