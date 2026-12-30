@@ -1,7 +1,7 @@
 # The protocol, version 1
 
 What a server with `django-fieldroom` and a native app say to each other. The files in [`v1`](v1) are part of it: the server's tests
-read them, and so must the tests of whatever client is chosen. **None is chosen yet, so today only Python reads them.**
+read them, and so must the tests of whatever client is chosen. The Rust core has fixture tests and no command transport yet.
 
 It isn't frozen. That happens with the first release.
 
@@ -22,6 +22,11 @@ All below the address where a project puts Fieldroom, such as `/fieldroom/`.
 - **An app ignores what it doesn't know, the server refuses it.** A newer server may add members to an answer. A member that a server drops
   in silence could have been one that mattered.
 - **An id, a revision and a manifest's revision are opaque text.** Compare them for equality and nothing else.
+- Each snapshot record carries an immutable `incarnation` in lowercase hyphenated UUID form.
+  Save it alongside the original id, revision and answers. Include it verbatim in every command
+  and retry, including after an upload. Missing or malformed identity gives `malformed_request`.
+  Never derive it from a later snapshot. Changing it under a successful command id gives
+  `command_id_reused`. [Legacy recovery](../django-fieldroom/README.md#incarnation-rollout-and-recovery).
 - Times are UTC and end in `Z`. A `date` is `2026-12-28`, without a time zone.
 - An app keeps its data apart by server, workspace and account id. If an answer names another workspace or account than the one it asked for, it
   belongs somewhere else.
@@ -79,6 +84,7 @@ in the language that the project chose for the request.
 | `malformed_request`, `request_too_large`, `command_id_reused` | Stops it and reports a fault in the app. Sending it again can't help. |
 | `not_signed_in` | Pauses the account and asks to sign in |
 | `not_allowed`, `not_found` | Stops it, refreshes, and removes what's no longer visible. The server doesn't say if the record exists. |
+| `stale_incarnation` | Stops and retains the original work for review. Never rebase onto a replacement. |
 | `stale_revision` | Refreshes and asks the person to look again |
 | `unsupported_action_version` | Keeps the answers, fetches the manifest, and asks the person to go through the new form |
 | `attachments_missing` | Uploads what's in `missing`, and sends the same command again |

@@ -31,7 +31,10 @@ class MyJobs(Resource):
         record_inspection(job=job, actor=request.user, **cleaned_data)
 ```
 
-- **Only what `fields` names leaves the server**, and only for the records that `get_queryset()` returns. Neither has a default.
+- **The model needs an immutable identity** such as
+  `incarnation = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)`.
+  Reserve it permanently at insertion. See [rollout](#incarnation-rollout-and-recovery).
+- **Only named values and protocol metadata leave the server**, and only for the records that `get_queryset()` returns. Neither has a default.
 - **The model needs a whole number that every write advances**, called `revision` unless you say otherwise. It keeps somebody from overwriting a
   change they haven't seen. That includes writes in the admin, `queryset.update()` and `bulk_update()`, which don't call `save()`.
 - **The action calls your service**, which decides if the change is allowed. Raise a `ValidationError` for what the person can correct, and
@@ -136,10 +139,43 @@ iterate `await box.list()` and call `await box.flush(item)` on retry.
 The application supplies an idempotent stage callback returning extra answer
 fields and a send callback returning a Fieldroom receipt. Both must reject
 failed requests. The upload receipt replaces the file before submission.
-A retry sends the same command id. Only a matching acceptance clears it.
+Pass the original snapshot row to save. Keep its incarnation and revision unchanged. A retry sends the same command id. Only a matching acceptance clears it.
 
 This experiment needs HTTPS or localhost, IndexedDB and Web Locks. The
 browser can evict local data. The queue is unencrypted and does not manage
 identity, logout or conflicts. Use synthetic data. The lab retries whole
 uploads, with no partial byte resume. See the
 [maintenance example](https://github.com/vvangelovski/django-roomkit/tree/main/examples/maintenance).
+
+## Incarnation rollout and recovery
+
+This is a breaking change to the unreleased v1 command envelope. The HTTP path stays the same.
+
+1. Pause submissions and all job writers. Drain in-flight requests. Back up the database,
+   receipts, attachments and client stores. Retire old server workers before resuming.
+2. Run `python manage.py migrate` on each affected database (use `--database` for its alias).
+   [Jobs migration 0003](../examples/inspections-server/jobs/migrations/0003_incarnation.py)
+   assigns a separate UUID to each existing row, then enforces uniqueness and reserves the
+   issued values. Verify the count, revision preservation, reservation coverage and triggers
+   on a restored copy before rollout. Recheck triggers after SQLite table rebuilds.
+   Keep the reservation table append-only for application writers. Never recycle identities
+   when importing data. Custom resources need equivalent enforcement. The migration is
+   irreversible. On failure keep writes paused and recover a consistent backup. After new
+   writes begin, reconcile new receipts and reservations before any restore. Never reopen
+   legacy writes against a database that may have reused keys.
+3. Deploy the server and updated static assets. Refresh clients and fetch fresh snapshots
+   for new work. No IndexedDB rewrite is needed. A legacy row or mismatched target stays
+   in `box.list()` and blocks another submission for that id. Flush stops before staging
+   or sending it. Keep the original account and workspace isolated.
+4. For uncertain work, look up the original command id under its original account and
+   workspace. Old receipts remain readable. A matching acceptance confirms only that
+   past operation. A missing receipt cannot rule out an in-flight write. Preserve the row,
+   answers and remaining files while an operator checks the original job and audit history.
+   Never add a guessed UUID, edit a queued command, discard the queue or automatically
+   copy answers to another job. After reconciliation, archive the original securely before
+   clearing a resolved item. If another inspection is needed, have the user verify the
+   current job and submit a new command with a fresh id. There is no automatic legacy
+   recovery or cancellation endpoint.
+
+The Rust example stores local drafts by opaque id. It has no server command queue.
+Treat these drafts as unbound work during any future import.
