@@ -38,3 +38,13 @@ Minimize policy failures by trying subsequences in increasing length, at most
 six events. For endpoint observations replay reduced scenarios from isolated test
 fixtures. Distinguish application policies, documented preconditions and actual
 server outcomes. No production changes.
+
+## Reduction predictions
+
+Initial combined account turnover observed both prior history and staged media.
+Separate the two. A delete receipt, account replacement under the old numeric id
+and a lookup should suffice. For media, start with no receipt, retain only the
+upload and replace the old account after its job is removed. A new job should
+need a fresh upload under a distinct key, but may consume the old upload under
+a recycled key. Use separate transactions for controls. Also deliver an actual
+delayed reply across an account switch and re-fetch under each actor.
