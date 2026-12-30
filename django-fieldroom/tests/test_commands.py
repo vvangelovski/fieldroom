@@ -65,7 +65,7 @@ class AcceptedTests(CommandTestCase):
         self.assertEqual(self.get("resources/jobs")["records"], [])
         self.assertEqual(self.accepted(self.send()), RECEIPT)
         reassign(job=self.job, technician=self.boris)
-        self.assertEqual(self.accepted(self.send()), RECEIPT)
+        self.refused(self.send(), "not_found")
         self.assertEqual(Inspection.objects.count(), 1)
 
     def test_the_order_of_answers_means_nothing(self):
@@ -82,13 +82,15 @@ class AcceptedTests(CommandTestCase):
         path = f"commands/{COMMAND['command_id']}"
         self.get(path, status=404)
         self.accepted(self.send())
-        self.assertEqual(self.get(path), RECEIPT)
-        self.assertEqual(self.get(path, BORIS, status=404)["error"]["code"], "not_found")
+        self.assertEqual(self.get(path, ANA | {"Fieldroom-Intent": RECEIPT["intent"]}), RECEIPT)
+        self.assertEqual(
+            self.get(path, BORIS | {"Fieldroom-Intent": RECEIPT["intent"]}, status=404)["error"]["code"], "not_found"
+        )
 
     def test_receipts_are_kept_apart_by_workspace(self):
         self.accepted(self.send())
         with mock.patch("fieldroom.development.DevelopmentSite.get_workspace", return_value="other"):
-            self.get(f"commands/{COMMAND['command_id']}", status=404)
+            self.get(f"commands/{COMMAND['command_id']}", ANA | {"Fieldroom-Intent": RECEIPT["intent"]}, status=404)
 
     def test_an_action_that_removes_the_record(self):
         def remove(resource, request, job, cleaned_data):

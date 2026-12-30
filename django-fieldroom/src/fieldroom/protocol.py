@@ -49,6 +49,8 @@ class ProtocolError(Exception):
 class Command:
     """One thing that somebody did, exactly as the device keeps it."""
 
+    workspace: str
+    account_id: str
     command_id: uuid.UUID
     incarnation: str
     base_revision: str
@@ -59,7 +61,9 @@ class Command:
 def parse_command(body: bytes) -> Command:
     """Reads the bytes of a command, or raises a ProtocolError. Whether the answers are right is up to the form."""
     try:
-        data = json.loads(body, object_pairs_hook=_without_repeats, parse_constant=_refuse_constant)
+        data = json.loads(
+            body, object_pairs_hook=_without_repeats, parse_constant=_refuse_constant, parse_float=_refuse_constant
+        )
         # JSON can spell half of a surrogate pair. No database takes it.
         json.dumps(data, ensure_ascii=False).encode()
     except (ValueError, RecursionError) as error:
@@ -69,6 +73,9 @@ def parse_command(body: bytes) -> Command:
     names = Command.__dataclass_fields__.keys()
     if data.keys() != names:
         raise _malformed(f"A command has the members {', '.join(names)}, all of them and no others.")
+    for key in ("workspace", "account_id"):
+        if not isinstance(data[key], str) or not 1 <= len(data[key]) <= 100:
+            raise _malformed(f"Invalid {key}.")
     if not _is_uuid(data["command_id"]):
         raise _malformed("'command_id' has to be a UUID in lowercase, with hyphens.")
     if not _is_uuid(data["incarnation"]):
@@ -81,6 +88,8 @@ def parse_command(body: bytes) -> Command:
     if not isinstance(data["answers"], dict):
         raise _malformed("'answers' has to be an object.")
     return Command(
+        workspace=data["workspace"],
+        account_id=data["account_id"],
         command_id=uuid.UUID(data["command_id"]),
         incarnation=data["incarnation"],
         base_revision=data["base_revision"],

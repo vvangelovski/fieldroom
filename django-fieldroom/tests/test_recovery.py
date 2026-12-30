@@ -38,11 +38,11 @@ class LifetimeTests(ApiTestCase):
 
     def test_receipt_not_inherited(self):
         with replaced_service(lambda resource, request, record, answers: record.delete()):
-            self.assertEqual(self.send(COMMAND).status_code, 200)
+            intent = self.send(COMMAND).json()["intent"]
         path = f"commands/{COMMAND['command_id']}"
-        self.get(path, headers={})
+        self.get(path, headers={"Fieldroom-Intent": intent})
         self.turnover()
-        self.get(path, headers={}, status=404)
+        self.get(path, headers={"Fieldroom-Intent": intent}, status=404)
         self.refused(self.send(COMMAND), "not_found")
 
     def test_media_not_inherited(self):
@@ -51,6 +51,8 @@ class LifetimeTests(ApiTestCase):
         self.turnover()
         job = WorkOrder.objects.create(pk=17, technician=self.actor, due_at=DUE, revision=17)
         command = PHOTO_COMMAND | {"incarnation": str(job.incarnation)}
+        self.refused(self.send(command), "not_found")
+        command["account_id"] = self.account()
         self.refused(self.send(command), "attachments_missing")
         self.assertFalse(Inspection.objects.exists())
         self.upload()

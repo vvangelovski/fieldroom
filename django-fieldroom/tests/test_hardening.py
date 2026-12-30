@@ -8,6 +8,8 @@ from django.db import transaction
 from fieldroom.models import Attachment, Receipt
 from jobs.models import InspectionPhoto
 
+from .test_api import ANA
+from .test_commands import COMMAND, RECEIPT, CommandTestCase
 from .test_photos import PHOTO, PhotoTestCase
 
 
@@ -38,3 +40,55 @@ class RollbackTests(PhotoTestCase):
         self.assertEqual(old.file.read(), b"keep")
         current.delete()
         self.assertEqual(default_storage.open(existing).read(), b"keep")
+
+
+class IntentTests(CommandTestCase):
+    def test_lookup_needs_original_intent(self):
+        self.accepted(self.send())
+        path = f"commands/{COMMAND['command_id']}"
+        self.get(path, status=404)
+
+    def test_queue_does_not_follow_workspace_switch(self):
+        with patch("fieldroom.development.DevelopmentSite.get_workspace", return_value="other"):
+            self.assertEqual(self.send().status_code, 404)
+        self.assertNothingHappened()
+
+    def test_conflicting_lookup(self):
+        self.accepted(self.send())
+        path = f"/fieldroom/v1/commands/{COMMAND['command_id']}"
+        for intent in ("0" * 64, RECEIPT["intent"]):
+            answer = self.client.get(path, headers=ANA | {"Fieldroom-Intent": intent})
+            self.assertEqual(answer.status_code, 200 if intent == RECEIPT["intent"] else 404)
+
+    def test_revocation(self):
+        self.accepted(self.send())
+        with patch("jobs.fieldroom.MyJobs.has_action_permission", return_value=False):
+            self.assertEqual(self.send().status_code, 404)
+        self.assertEqual(Receipt.objects.count(), 1)
+
+    def test_legacy_claim_is_reserved(self):
+        self.accepted(self.send())
+        Receipt.objects.update(incarnation=None)
+        self.refused(self.send(), "command_id_reused")
+        self.get(f"commands/{COMMAND['command_id']}", ANA | {"Fieldroom-Intent": RECEIPT["intent"]}, status=404)
+        self.assertEqual(Receipt.objects.count(), 1)
+
+    def test_lookup_rechecks_permission(self):
+        self.accepted(self.send())
+        path = f"commands/{COMMAND['command_id']}"
+        headers = ANA | {"Fieldroom-Intent": RECEIPT["intent"]}
+        with patch("jobs.fieldroom.MyJobs.has_action_permission", return_value=False):
+            self.get(path, headers, status=404)
+        self.assertEqual(self.get(path, headers), RECEIPT)
+
+    def test_account_replacement_holds_even_a_still_visible_target(self):
+        from django.contrib.auth import get_user_model
+        from jobs.models import WorkOrder
+
+        WorkOrder.objects.filter(pk=17).update(technician=self.boris)
+        self.ana.delete()
+        new = get_user_model().objects.create_user("ana", pk=7)
+        WorkOrder.objects.filter(pk=17).update(technician=new)
+        self.refused(self.send(), "not_found")
+        self.assertNothingHappened()
+        self.accepted(self.send(account_id=self.get("manifest")["account"]["id"]))

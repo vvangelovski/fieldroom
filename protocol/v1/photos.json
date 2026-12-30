@@ -2,6 +2,8 @@
   "photo_in_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mNQaDgAAAIkAWHj6Uk8AAAAAElFTkSuQmCC",
   "command": {
     "command_id": "0b9f6a52-3c1e-4d0c-8a55-6f2f1c9e7d10",
+    "workspace": "default",
+    "account_id": "7",
     "incarnation": "04a9efaf-917b-4c63-99cc-b9a8b7b1a142",
     "base_revision": "17",
     "action_version": 1,
@@ -21,6 +23,7 @@
   },
   "second_answer": {
     "command_id": "0b9f6a52-3c1e-4d0c-8a55-6f2f1c9e7d10",
+    "intent": "8b48eb031ff2de849a67b4064568db771597aaf0ae86e90355d59787090815bb",
     "outcome": "accepted",
     "revision": "18"
   }

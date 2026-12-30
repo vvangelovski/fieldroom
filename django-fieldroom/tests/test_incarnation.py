@@ -102,10 +102,11 @@ class IdentityTests(CommandTestCase):
         self.assertNothingHappened()
         self.assertEqual(str(WorkOrder.objects.get().incarnation), COMMAND["incarnation"])
 
-    def test_old_delete_retry_after_replacement_returns_only_history(self):
+    def test_old_delete_retry_after_replacement_is_held(self):
         with replaced_service(lambda resource, request, record, data: record.delete()):
             receipt = self.accepted(self.send())
             new = WorkOrder.objects.create(pk=17, due_at=DUE, technician=self.ana, revision=17)
-            self.assertEqual(self.accepted(self.send()), receipt)
+            self.assertIsNone(receipt["revision"])
+            self.refused(self.send(), "not_found")
             self.assertEqual(WorkOrder.objects.get().incarnation, new.incarnation)
             self.refused(self.send(incarnation=str(new.incarnation)), "command_id_reused")

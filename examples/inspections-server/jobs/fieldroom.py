@@ -23,6 +23,13 @@ class MyJobs(Resource):
     def get_queryset(self, request):
         return WorkOrder.objects.assigned_to(request.user)
 
+    def get_receipt_queryset(self, request):
+        return WorkOrder.objects.filter(technician=request.user)
+
+    def has_deleted_receipt_permission(self, request, receipt):
+        # The scoped actor may see the outcome of their own deletion while the key stays absent.
+        return True
+
     @Action(key="inspect", form=InspectionForm, offline=True)
     def inspect(self, request, job, cleaned_data):
         record_inspection(job=job, actor=request.user, **cleaned_data)

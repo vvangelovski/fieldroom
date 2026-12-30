@@ -17,7 +17,7 @@ from jobs.services import reassign
 
 from .test_api import ANA, DUE
 from .test_commands import COMMAND, INSPECT, RECEIPT, replaced_service
-from .test_photos import DIGEST, PHOTO
+from .test_photos import DIGEST, EXAMPLE, PHOTO
 
 THREADS = 8
 
@@ -27,7 +27,7 @@ THREADS = 8
 class ConcurrencyTests(TransactionTestCase):
     def setUp(self):
         users = get_user_model().objects
-        self.ana, self.boris = users.create_user("ana"), users.create_user("boris")
+        self.ana, self.boris = users.create_user("ana", pk=7), users.create_user("boris", pk=8)
         self.job = WorkOrder.objects.create(
             incarnation=COMMAND["incarnation"],
             pk=17,
@@ -146,8 +146,8 @@ class ConcurrencyTests(TransactionTestCase):
 
     def test_the_same_command_with_a_photo_many_times_at_once(self):
         self.upload()
-        answers = self.together([{"answers": {"result": "pass", "photos": [DIGEST]}}] * THREADS)
-        self.assertEqual(answers, [(200, RECEIPT)] * THREADS)
+        answers = self.together([EXAMPLE["command"]] * THREADS)
+        self.assertEqual(answers, [(200, EXAMPLE["second_answer"])] * THREADS)
         self.assertEqual((InspectionPhoto.objects.count(), Attachment.objects.count()), (1, 0))
 
     def test_an_upload_while_a_command_takes_the_same_photo(self):
