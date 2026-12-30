@@ -75,7 +75,29 @@ class LifetimeTests(ApiTestCase):
         self.assertNotIn(self.account(), (original, second))
 
 
+class DevelopmentLifetime(ApiTestCase):
+    def test_development_authentication_agrees_with_direct_actor(self):
+        old = self.get("manifest")["account"]["id"]
+        self.job.delete()
+        self.ana.delete()
+        new = get_user_model().objects.create_user("ana", pk=7)
+        after = self.get("manifest")["account"]["id"]
+        self.assertNotEqual(old, after)
+        with patch("fieldroom.development.DevelopmentSite.authenticate", return_value=new):
+            self.assertEqual(self.get("manifest", headers={})["account"]["id"], after)
+
+
 class AdminRecovery(ApiTestCase):
+    def test_missing_and_stale_revision(self):
+        self.client.force_login(get_user_model().objects.create_superuser("boss"))
+        path = "/admin/jobs/workorder/17/change/"
+        data = {"asset_label": "wrong", "due_at_0": "2026-12-28", "due_at_1": "09:00", "technician": "7"}
+        for original in ({}, {"original": COMMAND["incarnation"], "base_revision": 16}):
+            response = self.client.post(path, data | original)
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.context["adminform"].form.errors)
+        self.assertEqual(WorkOrder.objects.get().revision, 17)
+
     def test_old_change_form(self):
         self.client.force_login(get_user_model().objects.create_superuser("boss"))
         path = "/admin/jobs/workorder/17/change/"
