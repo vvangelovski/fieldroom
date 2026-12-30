@@ -7,6 +7,7 @@ from functools import partial
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, router, transaction
 
+from .accounts import account_id
 from .attachments import take_attachments
 from .forms import check_answers, refuse_answers
 from .models import Receipt
@@ -37,7 +38,7 @@ def find_receipt(site, command_id, request):
 
 
 def _own_receipts(using, site, request):
-    return Receipt.objects.using(using).filter(workspace=site.get_workspace(request), actor=str(request.user.pk))
+    return Receipt.objects.using(using).filter(workspace=site.get_workspace(request), actor=account_id(request))
 
 
 def _claim(using, site, resource, action, record_id, command, request):
@@ -56,7 +57,7 @@ def _claim(using, site, resource, action, record_id, command, request):
         with transaction.atomic(using=using):
             return Receipt.objects.using(using).create(
                 workspace=site.get_workspace(request),
-                actor=str(request.user.pk),
+                actor=account_id(request),
                 command_id=command.command_id,
                 resource=resource.key,
                 record_id=record_id,

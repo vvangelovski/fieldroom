@@ -42,6 +42,8 @@ class ExampleTests(TestCase):
         answer = self.client.post(
             f"/admin/jobs/workorder/{self.job.pk}/change/",
             {
+                "original": str(self.job.incarnation),
+                "base_revision": self.job.revision,
                 "asset_label": "Pump 3",
                 "due_at_0": "2026-12-28",
                 "due_at_1": "09:00",

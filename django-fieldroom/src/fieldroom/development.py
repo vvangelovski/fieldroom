@@ -3,7 +3,10 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import checks
+from django.db.models import CharField, IntegerField, OuterRef
+from django.db.models.functions import Cast
 
+from .models import AccountRotation
 from .sites import FieldroomSite
 
 PREFIX = "development-"
@@ -22,7 +25,14 @@ class DevelopmentSite(FieldroomSite):
         if scheme.lower() != "bearer" or not token.startswith(PREFIX) or username is None:
             return None
         users = get_user_model()
-        return users._default_manager.filter(**{users.USERNAME_FIELD: username}).first()
+        if not isinstance(users._meta.pk, IntegerField):
+            return users._default_manager.filter(**{users.USERNAME_FIELD: username}).first()
+        generation = AccountRotation.objects.filter(pk=Cast(OuterRef("pk"), CharField())).values("generation")[:1]
+        return (
+            users._default_manager.annotate(_fieldroom_generation=generation)
+            .filter(**{users.USERNAME_FIELD: username})
+            .first()
+        )
 
 
 def get_tokens():
