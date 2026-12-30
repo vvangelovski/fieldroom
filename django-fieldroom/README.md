@@ -138,7 +138,13 @@ per record with `await box.save(record, action, answers, file)`. After restart,
 iterate `await box.list()` and call `await box.flush(item)` on retry.
 The application supplies an idempotent stage callback returning extra answer
 fields and a send callback returning a Fieldroom receipt. Both must reject
-failed requests. The upload receipt replaces the file before submission.
+failed requests. The queue retains the original file until acceptance. When
+Django asks for missing attachments, reject with the parsed error body or an
+error carrying `code: "attachments_missing"`. Flush stages the retained file
+once more and retries the same envelope once. A changed answer, another
+refusal or a lost response leaves the entry pending. Older staged rows that
+already lost the file need an independently verified original if Django
+requests another upload. Never substitute another photo.
 Pass the original snapshot row to save. Keep its incarnation and revision unchanged. A retry sends the same command id. Only a matching acceptance clears it.
 
 This experiment needs HTTPS or localhost, IndexedDB and Web Locks. The
@@ -146,6 +152,34 @@ browser can evict local data. The queue is unencrypted and does not manage
 identity, logout or conflicts. Use synthetic data. The lab retries whole
 uploads, with no partial byte resume. See the
 [maintenance example](https://github.com/vvangelovski/django-roomkit/tree/main/examples/maintenance).
+
+## Account lifetime upgrade
+
+Pause traffic, drain in-flight requests and back up accounts, Fieldroom tables
+and client stores together. Before applying `fieldroom.0003_account_rotation`:
+
+- Confirm that Django users and Fieldroom tables share the database. The
+  migration reads both. Split database deployments need a separately reviewed
+  ownership mapping before upgrade. Audit custom user ids for the reserved
+  `fr:` prefix and the 100-character limit. Resolve conflicts before migration.
+- Audit any primary keys already reassigned to different people. Quarantine
+  ambiguous receipts, photos and client queues before restoring access. The
+  migration rotates known orphan keys from receipts and uploads. It cannot
+  infer prior reuse of an occupied key or see a client-only draft.
+- Run `python manage.py migrate` before restarting workers. Keep the rotation
+  table with the accounts. This migration has no automatic reverse. Recover
+  from a consistent backup with writes stopped if it fails.
+- Use the opaque `account.id` and workspace returned by the server to select
+  the client store. Never infer identity from username or reuse an old queue
+  under a new id. Deleting the Django user through the ORM retires its key.
+  Direct SQL, external identities and imports bypassing deletion must prevent
+  key reuse. Invalidate sessions and finish outstanding requests before
+  changing account ownership.
+
+A receipt lookup confirms a command id within its scope. If two different
+requests were accidentally assigned the same id, stop both automatic retries
+and inspect the original command and authoritative audit trail. A GET alone
+cannot identify which answers were accepted. Preserve both sets of answers.
 
 ## Incarnation rollout and recovery
 

@@ -29,3 +29,33 @@ curl -H "Authorization: Bearer development-ana" -T photo.jpg \
 The photos are in the admin, with their inspection. They're stored in `media`, which has no address of its own.
 
 Before upgrading an existing deployment, follow [incarnation rollout and recovery](../../django-fieldroom/README.md#incarnation-rollout-and-recovery).
+
+## Recovery checks
+
+Follow the [account upgrade](../../django-fieldroom/README.md#account-lifetime-upgrade)
+before migrating. Refresh open admin forms. A change requires both the original
+incarnation and revision. If rejected, retain the edited text separately and
+verify the current job before trying again.
+
+Keep writes stopped during SQLite table rebuilds. Django's `migrate` command
+reinstalls missing work order guards at post-migration time. Direct schema
+editor calls and migration executors alone do not send that signal. Never
+write between the rebuild and restoration. Verify both `jobs_immutable` and
+`jobs_reserve` on a restored copy. If the check reports an unreserved identity,
+stop and reconcile with the pre-migration backup. An already reused reserved
+token cannot be detected from the current row alone.
+
+The example stores accepted images in Django storage. Database rollback
+restores the staged upload but cannot remove a file already written. Keep
+storage private and reconcile unreferenced files with committed records
+and active uploads before removal. See [ADR 11](../../docs/adr/0011-photos-go-before-their-command.md).
+
+From `django-fieldroom` with Django installed, run the focused SQLite checks
+in separate processes.
+
+```sh
+export FIELDROOM_DB=sqlite PYTHONPATH=src:.
+python -m django test --settings=tests.settings tests.test_recovery tests.test_incarnation tests.test_example
+python -m tests.recovery_upgrade
+python -m tests.upgrade_identity
+```

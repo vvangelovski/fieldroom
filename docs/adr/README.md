@@ -17,3 +17,4 @@ status: a later record replaces it. A pull request that departs from [the design
 | [0010](0010-receipts.md) | Only what was done gets a receipt | Accepted |
 | [0011](0011-photos-go-before-their-command.md) | Photos are uploaded one by one, and named by their digest | Accepted |
 | [0012](0012-record-incarnations.md) | Commands identify one lifetime of a record | Accepted for the local fix |
+| [0013](0013-account-lifetimes.md) | Retire the account id on Django user deletion | Accepted for the local fix |
