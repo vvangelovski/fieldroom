@@ -52,7 +52,7 @@ class ResourceChecks(SimpleTestCase):
 
     def test_a_revision_is_needed(self):
         self.assertEqual(ids(revision_field="technician"), ["fieldroom.E004"])
-        self.assertEqual(ids(model=Inspection, fields=("notes",)), ["fieldroom.E004"])
+        self.assertEqual(ids(model=Inspection, fields=("notes",)), ["fieldroom.E004", "fieldroom.E021"])
 
     def test_fields(self):
         for fields, expected in (

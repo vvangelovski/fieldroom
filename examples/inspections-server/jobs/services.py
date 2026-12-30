@@ -8,7 +8,7 @@ from .models import Inspection, InspectionPhoto, WorkOrder
 
 @transaction.atomic
 def record_inspection(*, job, actor, result, notes="", photos=()):
-    job = WorkOrder.objects.select_for_update().get(pk=job.pk)
+    job = _lock_original(job)
     if job.technician_id != actor.pk:
         raise PermissionDenied("This job is assigned to somebody else.")
     if job.status != WorkOrder.Status.ASSIGNED:
@@ -24,8 +24,13 @@ def record_inspection(*, job, actor, result, notes="", photos=()):
 
 @transaction.atomic
 def reassign(*, job, technician):
-    job = WorkOrder.objects.select_for_update().get(pk=job.pk)
+    job = _lock_original(job)
     job.technician = technician
     job.revision += 1
     job.save(update_fields=["technician", "revision"])
     return job
+
+
+def _lock_original(job):
+    # A caller outside Fieldroom may also hold a stale instance.
+    return WorkOrder.objects.select_for_update().get(pk=job.pk, incarnation=job.incarnation)

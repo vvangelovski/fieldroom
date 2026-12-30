@@ -2,6 +2,7 @@
   "photo_in_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mNQaDgAAAIkAWHj6Uk8AAAAAElFTkSuQmCC",
   "command": {
     "command_id": "0b9f6a52-3c1e-4d0c-8a55-6f2f1c9e7d10",
+    "incarnation": "04a9efaf-917b-4c63-99cc-b9a8b7b1a142",
     "base_revision": "17",
     "action_version": 1,
     "answers": {"result": "repair", "photos": ["9c9ba95a2f63b3b232790a135b2c5153890bae4c6bf50deab9c7a5016daa8e0e"]}

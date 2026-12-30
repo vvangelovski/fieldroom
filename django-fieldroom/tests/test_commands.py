@@ -408,10 +408,18 @@ class OtherModelTests(CommandTestCase):
 
     def make_model(self, **options):
         with connection.cursor() as cursor:
-            cursor.execute("CREATE TABLE loose (id integer PRIMARY KEY, version integer NULL)")
-            cursor.execute("INSERT INTO loose VALUES (17, 17)")
+            if connection.features.has_native_uuid_field:
+                cursor.execute(
+                    "CREATE TABLE loose (id integer PRIMARY KEY, version integer NULL, incarnation uuid NOT NULL)"
+                )
+            else:
+                cursor.execute(
+                    "CREATE TABLE loose (id integer PRIMARY KEY, version integer NULL, incarnation char(32) NOT NULL)"
+                )
+            cursor.execute("INSERT INTO loose VALUES (17, 17, %s)", [COMMAND["incarnation"].replace("-", "")])
 
         class Loose(models.Model):  # noqa: DJ008
+            incarnation = models.UUIDField(unique=True, editable=False)
             version = models.IntegerField(**options)
 
             class Meta:

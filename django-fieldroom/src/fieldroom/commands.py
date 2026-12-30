@@ -49,6 +49,7 @@ def _claim(using, site, resource, action, record_id, command, request):
         command.action_version,
         command.base_revision,
         command.answers,
+        command.incarnation,
     ]
     fingerprint = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
     try:
@@ -86,6 +87,8 @@ def _act(using, site, resource, action, pk, command, request):
         raise not_found()
     if not resource.has_action_permission(request, record, action):
         raise ProtocolError("not_allowed", "You can't do this with this record.")
+    if str(locked.incarnation) != command.incarnation or record.incarnation != locked.incarnation:
+        raise ProtocolError("stale_incarnation", "This record was replaced. Review the original answers.")
     if command.action_version != action.version:
         raise ProtocolError("unsupported_action_version", "This form changed.", supported=action.version)
     # Kept as a number now, because the project's method may change the object that it gets.
@@ -102,10 +105,12 @@ def _act(using, site, resource, action, pk, command, request):
         # The project's service found something that only it can know.
         refuse_answers(form, error)
     # A row with null in it, or no row at all.
-    stored = everything.filter(pk=pk).values_list(revision_field).first()
+    stored = everything.filter(pk=pk).values_list(revision_field, "incarnation").first()
     if stored is None:
         return None
-    (after,) = stored
+    after, identity = stored
+    if str(identity) != command.incarnation:
+        raise RuntimeError("The action replaced its own target.")
     if after is None or after <= before:
         # With the same one, somebody else's command for it would be accepted too, and overwrite this. With a lower one,
         # that happens to whoever still has the record from when it was used before.

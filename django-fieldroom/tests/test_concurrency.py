@@ -28,7 +28,14 @@ class ConcurrencyTests(TransactionTestCase):
     def setUp(self):
         users = get_user_model().objects
         self.ana, self.boris = users.create_user("ana"), users.create_user("boris")
-        self.job = WorkOrder.objects.create(pk=17, asset_label="Pump 3", due_at=DUE, technician=self.ana, revision=17)
+        self.job = WorkOrder.objects.create(
+            incarnation=COMMAND["incarnation"],
+            pk=17,
+            asset_label="Pump 3",
+            due_at=DUE,
+            technician=self.ana,
+            revision=17,
+        )
         self.pool = ThreadPoolExecutor(THREADS)
         self.addCleanup(self.pool.shutdown)
 
