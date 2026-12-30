@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.db import models
 
 
@@ -50,10 +51,19 @@ class Inspection(models.Model):
 
 class InspectionPhoto(models.Model):
     inspection = models.ForeignKey(Inspection, models.CASCADE, related_name="photos")
-    file = models.FileField(upload_to="inspections/")
+    legacy_file = models.FileField(db_column="file", upload_to="inspections/", blank=True, editable=False)
+    content = models.BinaryField(null=True)
+    filename = models.CharField(max_length=100, blank=True, editable=False)
 
     def __str__(self):
         return self.file.name
+
+    @property
+    def file(self):
+        """Open new content from its owning row. Never reuse a legacy storage path for new bytes."""
+        if self.content is None:
+            return self.legacy_file
+        return ContentFile(bytes(self.content), name=self.filename)
 
 
 class IssuedIncarnation(models.Model):

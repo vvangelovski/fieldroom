@@ -15,7 +15,8 @@ def record_inspection(*, job, actor, result, notes="", photos=()):
         raise ValidationError("This job was already inspected.", code="already_inspected")
     inspection = Inspection.objects.create(work_order=job, technician=actor, result=result, notes=notes)
     for photo in photos:
-        InspectionPhoto.objects.create(inspection=inspection, file=photo)
+        # The caller may still roll back, even after this savepoint has succeeded.
+        InspectionPhoto.objects.create(inspection=inspection, filename=photo.name, content=photo.read())
     job.status = WorkOrder.Status.INSPECTED
     job.revision += 1
     job.save(update_fields=["status", "revision"])
