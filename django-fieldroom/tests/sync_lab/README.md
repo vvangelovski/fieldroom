@@ -33,3 +33,8 @@ then require the normal one-effect predicate to reject it.
 Final authority probe. Keep job and revision fixed, deny just the action for one submission,
 then restore it. Expect not_allowed and no receipt, followed by success on explicit identical
 resubmission. A delayed pre-commit receipt miss must never undo that success on the model.
+
+Reduction checks. Remove the intermediate not_found and snapshot from replacement, leaving
+delete, recreate, submit from a queued edit. Expect the same wrong-target effect. Reuse the
+two real error responses from the photo/reassignment path in reverse order. A newer refusal
+should remain current. A device correlating by command alone may regress to requesting upload.

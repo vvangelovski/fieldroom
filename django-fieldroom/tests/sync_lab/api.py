@@ -207,3 +207,24 @@ class Offline(ApiTestCase):
             device.receive(device.pending.key, miss["error"]["code"])
             self.assertEqual(device.outcome, "accepted")
             self.assertEqual(transition(queue, "uncertain", "queued"), (raw, "accepted"))
+
+    def test_reuse_without_intermediate_requests(self):
+        self.job.delete()
+        WorkOrder.objects.create(pk=17, asset_label="Replacement", technician=self.ana, due_at=DUE, revision=17)
+        self.submit(COMMAND, "accepted")
+        self.assertEqual(Inspection.objects.get().work_order.asset_label, "Replacement")
+
+    def test_two_errors_for_one_id(self):
+        command = MEDIA["command"]
+        early = self.submit(command, "attachments_missing")["error"]["code"]
+        reassign(job=self.job, technician=self.boris)
+        self.server.visible = False
+        late = self.submit(command, "not_found")["error"]["code"]
+        device = Device(decode(command))
+        naive = Device(decode(command))
+        for attempt, result in ((2, late), (1, early)):
+            device.receive(device.pending.key, result, attempt)
+            naive.receive(naive.pending.key, result)
+        self.assertEqual(device.outcome, "not_found")
+        self.assertEqual(naive.outcome, "attachments_missing")
+        self.effects(0)

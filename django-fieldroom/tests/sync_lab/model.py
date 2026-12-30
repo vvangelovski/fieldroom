@@ -64,13 +64,16 @@ class Device:
     visible: bool = True
     applied: int = 0
     outcome: str = "queued"
+    latest: int = 0
 
     def refresh(self, reply: Snapshot) -> None:
         if reply.complete and reply.request > self.applied:
             self.visible = reply.visible
             self.applied = reply.request
 
-    def receive(self, key: str, result: str) -> None:
+    def receive(self, key: str, result: str, attempt: int = 0) -> None:
         # A receipt is historical. It says nothing about current visibility.
         if key == self.pending.key and self.outcome != "accepted":
-            self.outcome = result
+            if result == "accepted" or attempt >= self.latest:
+                self.latest = attempt
+                self.outcome = result
