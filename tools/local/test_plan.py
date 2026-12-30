@@ -41,6 +41,7 @@ class Routes(unittest.TestCase):
             ("protocol/README.md",): {"django", "core"},
             # The server.
             ("django-fieldroom/src/fieldroom/forms.py",): {"django"},
+            ("django-fieldroom/tests/sync_lab/model.py", "django-fieldroom/tests/sync_lab/api.py"): {"django"},
             ("examples/inspections-server/jobs/services.py", "scripts/test-django.sh"): {"django"},
             # Rust.
             ("crates/fieldroom-core/tests/drafts.rs",): {"core"},
