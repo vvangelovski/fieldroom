@@ -42,6 +42,7 @@ class Routes(unittest.TestCase):
             # The server.
             ("django-fieldroom/src/fieldroom/forms.py",): {"django"},
             ("django-fieldroom/tests/night_model.py", "django-fieldroom/tests/night_api.py"): {"django"},
+            ("django-fieldroom/tests/recovery_upgrade.py", "examples/inspections-server/jobs/apps.py"): {"django"},
             ("django-fieldroom/tests/test_recovery.py", "django-fieldroom/src/fieldroom/accounts.py"): {"django"},
             ("django-fieldroom/src/fieldroom/migrations/0003_account_rotation.py",): {"django"},
             ("django-fieldroom/tests/night_traces.py",): {"django"},
