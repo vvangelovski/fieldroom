@@ -41,6 +41,8 @@ class Routes(unittest.TestCase):
             ("protocol/README.md",): {"django", "core"},
             # The server.
             ("django-fieldroom/src/fieldroom/forms.py",): {"django"},
+            ("django-fieldroom/tests/night_model.py", "django-fieldroom/tests/night_api.py"): {"django"},
+            ("django-fieldroom/tests/night_traces.py",): {"django"},
             ("django-fieldroom/tests/test_incarnation.py", "django-fieldroom/tests/upgrade_identity.py"): {"django"},
             ("examples/inspections-server/jobs/migrations/0003_incarnation.py",): {"django"},
             ("django-fieldroom/src/fieldroom/static/fieldroom/outbox.js",): {"django"},
