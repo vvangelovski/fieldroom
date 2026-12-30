@@ -30,3 +30,7 @@ select = ["E", "F", "I", "UP", "B", "DJ", "S"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+# --config from the repository root resolves paths relative to that root.
+"django-fieldroom/tests/**" = ["S101"]
+# Immutable research transcript at 60c929f used package-relative import groups.
+"**/tests/sync_lab/api.py" = ["I001"]
