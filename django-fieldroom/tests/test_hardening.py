@@ -9,7 +9,7 @@ from fieldroom.models import Attachment, Receipt
 from jobs.models import InspectionPhoto
 
 from .test_api import ANA
-from .test_commands import COMMAND, RECEIPT, CommandTestCase
+from .test_commands import COMMAND, RECEIPT, CommandTestCase, replaced_service
 from .test_photos import PHOTO, PhotoTestCase
 
 
@@ -56,9 +56,25 @@ class IntentTests(CommandTestCase):
     def test_conflicting_lookup(self):
         self.accepted(self.send())
         path = f"/fieldroom/v1/commands/{COMMAND['command_id']}"
-        for intent in ("0" * 64, RECEIPT["intent"]):
+        # Same fixture, only "Replace belt" changed to "Replace filter".
+        other = "437f67f3793fb0479db33a177bc8be637f69a58acedda7b2bb23b0e08eb1d0e6"
+        self.refused(self.send(answers={"result": "repair", "notes": "Replace filter"}), "command_id_reused")
+        for intent in (other, RECEIPT["intent"]):
             answer = self.client.get(path, headers=ANA | {"Fieldroom-Intent": intent})
             self.assertEqual(answer.status_code, 200 if intent == RECEIPT["intent"] else 404)
+
+    def test_deleted_receipt_stops_at_replacement(self):
+        from jobs.models import WorkOrder
+
+        with replaced_service(lambda resource, request, record, data: record.delete()):
+            receipt = self.accepted(self.send())
+            path = f"commands/{COMMAND['command_id']}"
+            headers = ANA | {"Fieldroom-Intent": receipt["intent"]}
+            self.assertEqual(self.get(path, headers), receipt)
+            WorkOrder.objects.create(pk=17, asset_label="New", technician=self.ana, due_at=self.job.due_at)
+            self.get(path, headers, status=404)
+            self.refused(self.send(), "not_found")
+            self.assertTrue(WorkOrder.objects.filter(pk=17, asset_label="New").exists())
 
     def test_revocation(self):
         self.accepted(self.send())
