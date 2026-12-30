@@ -16,6 +16,7 @@ class Edit:
 @dataclass
 class Server:
     revision: int = 17
+    allowed: bool = True
     visible: bool = True
     version: int = 1
     receipts: dict[str, Edit] = field(default_factory=dict)
@@ -34,6 +35,8 @@ class Server:
             return "accepted" if prior == edit else "command_id_reused"
         if not self.visible:
             return "not_found"
+        if not self.allowed:
+            return "not_allowed"
         if edit.version != self.version:
             return "unsupported_action_version"
         if edit.base != str(self.revision):

@@ -24,3 +24,12 @@ Use design §6 and ADRs 9–11 as independent expectations. Compare codes, effec
   Incomplete reads cannot delete. Acceptance requires a matching receipt. Try removing freshness
   and receipt guards. Challenge serial reads with inverted server execution. Minimize failures by
   shortest failing subsequence in bounded traces of at most six deliveries. No wall-clock scheduling.
+
+Additional boundary before probing. A delayed duplicate PUT after consumption might stage new
+bytes even though POST replay cannot create another inspection. Check one such PUT and replay.
+For a true duplicate-effect control inject one extra synthetic inspection after acceptance,
+then require the normal one-effect predicate to reject it.
+
+Final authority probe. Keep job and revision fixed, deny just the action for one submission,
+then restore it. Expect not_allowed and no receipt, followed by success on explicit identical
+resubmission. A delayed pre-commit receipt miss must never undo that success on the model.
