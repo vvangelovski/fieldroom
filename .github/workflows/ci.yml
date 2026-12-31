@@ -101,6 +101,17 @@ jobs:
       - run: scripts/test-django.sh 3.14 6.1
         env: *postgresql
 
+      - name: Rehearse populated SQLite upgrades
+        working-directory: django-fieldroom
+        run: |
+          for probe in recovery_upgrade upgrade_identity; do
+            uv run --no-project --isolated --python 3.12 --with-editable . --with 'django==5.2.*' python -m "tests.$probe"
+          done
+      - name: Verify offline submissions in Chromium
+        run: |
+          uvx playwright@1.66.1 install --with-deps chromium
+          uv run --no-project --isolated --with playwright==1.66.1 python django-fieldroom/tests/browser_outbox.py
+
   linux:
     needs: plan
     if: contains(needs.plan.outputs.lanes, '"linux"')

@@ -32,6 +32,19 @@ All of them compare with `origin/main`: commits, what's staged, what isn't, and 
 For the Django package, `make verify-changed` also wants [PostgreSQL](../django-fieldroom/README.md#test), with `FIELDROOM_DB=postgresql`. Without, it runs the rest and
 says `INCOMPLETE`, because only PostgreSQL shows what happens when two commands meet.
 
+The Django CI job also tests existing SQLite databases and the browser queue. To repeat those checks locally from the repository root:
+
+```sh
+(
+  cd django-fieldroom
+  for probe in recovery_upgrade upgrade_identity; do
+    uv run --no-project --isolated --python 3.12 --with-editable . --with 'django==5.2.*' python -m "tests.$probe"
+  done
+)
+uvx playwright@1.66.1 install chromium
+uv run --no-project --isolated --with playwright==1.66.1 python django-fieldroom/tests/browser_outbox.py
+```
+
 ## Which change needs what
 
 `ROUTES` in [`tools/local/plan.py`](../tools/local/plan.py) decides it, for `make` and for CI alike. There's no second list. The first line that fits a file counts, and several
@@ -176,7 +189,7 @@ A job without a row here fails `make documents`.
 | `ci.yml` | `plan` | `make plan` | |
 | `ci.yml` | `documents` | `make documents` | |
 | `ci.yml` | `core` | `make check CANDIDATE=example` | |
-| `ci.yml` | `django` | `make verify-changed` after a change to it, or `make check`. With [`FIELDROOM_DB=postgresql`](../django-fieldroom/README.md#test) also the tests of commands that meet | |
+| `ci.yml` | `django` | `make verify-changed` after a change to it, or `make check`. With [`FIELDROOM_DB=postgresql`](../django-fieldroom/README.md#test) also the tests of commands that meet. Run the SQLite upgrade and browser commands above separately | |
 | `ci.yml` | `linux` | On Linux, `make check` and `make test-installed` with `CANDIDATE=example` | From a Mac, all of it: it needs GTK and a virtual display |
 | `ci.yml` | `macos` | On a Mac, `make test-installed CANDIDATE=example` | From Linux, all of it. Always: macOS 15 and a fresh account |
 | `ci.yml` | `android` | `make test-installed CANDIDATE=example PLATFORM=android` | The package for the other processor: x86-64 from a Mac, `arm64` from Linux |
