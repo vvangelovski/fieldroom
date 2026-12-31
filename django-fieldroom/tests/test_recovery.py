@@ -91,7 +91,7 @@ class DevelopmentLifetime(ApiTestCase):
 
 class AdminRecovery(ApiTestCase):
     def test_missing_and_stale_revision(self):
-        self.client.force_login(get_user_model().objects.create_superuser("boss"))
+        self.client.force_login(get_user_model().objects.create_superuser("boss", pk=99))
         path = "/admin/jobs/workorder/17/change/"
         data = {"asset_label": "wrong", "due_at_0": "2026-12-28", "due_at_1": "09:00", "technician": "7"}
         for original in ({}, {"original": COMMAND["incarnation"], "base_revision": 16}):
@@ -101,7 +101,7 @@ class AdminRecovery(ApiTestCase):
         self.assertEqual(WorkOrder.objects.get().revision, 17)
 
     def test_old_change_form(self):
-        self.client.force_login(get_user_model().objects.create_superuser("boss"))
+        self.client.force_login(get_user_model().objects.create_superuser("boss", pk=99))
         path = "/admin/jobs/workorder/17/change/"
         form = self.client.get(path).context["adminform"].form
         data = {"asset_label": "old edit", "due_at_0": "2026-12-28", "due_at_1": "09:00", "technician": "7"}
