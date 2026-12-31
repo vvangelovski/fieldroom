@@ -9,7 +9,7 @@ The two proofs that [record 7](../adr/0007-keep-nsh-and-the-rust-core.md) asks f
 | **B. Signing in with the system's browser** | Passed | Open | Untested |
 
 **The secret passed on both. Signing in passed on macOS, and stays open on Android:** each scenario passed there, but in 3 of the first 9 runs at GitHub the sign-in page went away by itself once.
-[That reason](#open-the-sign-in-page-on-android) is outside the app. In 4 later runs the page stayed blank, and we don't know why. An emulator isn't a phone, so nothing here says that one works.
+[That reason](#open-the-sign-in-page-on-android) is outside the app. In 5 later runs the test didn't find the page's buttons, though they were on the screen in at least one, and we don't know why. An emulator isn't a phone, so nothing here says that one works.
 
 **Around 4 January 2027 the maintainer looks at [record 7](../adr/0007-keep-nsh-and-the-rust-core.md#what-was-accepted) again,** if a proof is still open then. Signing in on Android is.
 
@@ -63,19 +63,23 @@ scenarios after it passed.
 - **So it was neither the app nor how the test uses it.** On a phone it can happen too when Play services update themselves. Then the person presses "Sign in" again.
 - **Turning Play services off isn't the answer.** In 4 runs without them the page never went away, but the second failure came twice, and Android put a warning over the page. So the test leaves them on.
 
-**A second failure is still unexplained: the page stays blank.** The service had answered with 200 and Chrome's tab was open, but for 90 seconds the tree that a screen reader gets had at most the page's heading.
-[A picture of the screen](https://github.com/vvangelovski/fieldroom/actions/runs/52392630819/job/162074068235) shows an empty page, so a person couldn't have signed in either. Meanwhile Android started and ended one of Chrome's processes for
-pages about every second. It came in 4 runs:
+**A second failure is still unexplained: the test doesn't find the buttons.** The service had answered with 200 and Chrome's tab was open, but for 90 seconds the tree that a screen reader gets had at most the page's heading.
+It came in 5 runs, and two of them have a picture of the screen, which don't show the same:
 
-| Run | Vulkan in Chrome | Play services |
-|---|---|---|
-| [`e1f64b4`](https://github.com/vvangelovski/fieldroom/actions/runs/52371995021/job/161990399256) | off | on |
-| [`c635736`](https://github.com/vvangelovski/fieldroom/actions/runs/52375363064/job/162001949851) | off | on |
-| [`6f1616c`, second try](https://github.com/vvangelovski/fieldroom/actions/runs/52386694554/job/162049708552) | on | off |
-| [`57996ae`, third try](https://github.com/vvangelovski/fieldroom/actions/runs/52392630819/job/162074068235) | on | off |
+| Run | Vulkan in Chrome | Play services | On the screen |
+|---|---|---|---|
+| [`e1f64b4`](https://github.com/vvangelovski/fieldroom/actions/runs/52371995021/job/161990399256) | off | on | No picture |
+| [`c635736`](https://github.com/vvangelovski/fieldroom/actions/runs/52375363064/job/162001949851) | off | on | No picture |
+| [`6f1616c`, second try](https://github.com/vvangelovski/fieldroom/actions/runs/52386694554/job/162049708552) | on | off | No picture |
+| [`57996ae`, third try](https://github.com/vvangelovski/fieldroom/actions/runs/52392630819/job/162074068235) | on | off | An empty page |
+| [`c9abd40`](https://github.com/vvangelovski/fieldroom/actions/runs/52473404225/job/162330305878) | on | on | The whole page, with both buttons |
 
-Each scenario after it passed. We don't know if it's this emulator, Chrome 113 or something that a phone has too. **Next: a phone with a current Chrome.** If signing in works there many times in a row, the emulator's
-Chrome is to blame, and the test needs a newer one. The test now prints a picture of the emulator's screen when a scenario fails.
+- **In the last one a person could have signed in,** and only the tree was incomplete. Somebody with a screen reader may not have found the buttons. In the one with the empty page nobody could.
+- The empty page came with Play services off, which the test doesn't do any more. One picture doesn't show that this was the reason.
+- Neither Vulkan nor Play services explains the incomplete tree. It came with each of them on and off.
+
+**Next: a phone with a current Chrome.** If signing in works there many times in a row, also with TalkBack, the emulator's Chrome 113 is to blame, and the test needs a newer one. The test prints a picture of the emulator's
+screen when a scenario fails.
 
 ## What it found
 
