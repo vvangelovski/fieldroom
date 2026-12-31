@@ -9,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, router, transaction
 from django.utils import timezone
 
+from .accounts import account_id
 from .fields import form_kind
 from .models import Attachment
 from .protocol import ProtocolError, not_found
@@ -47,7 +48,7 @@ def store_attachment(site, resource, digest, request):
             with transaction.atomic(using=using):
                 Attachment.objects.using(using).create(
                     workspace=site.get_workspace(request),
-                    actor=str(request.user.pk),
+                    actor=account_id(request),
                     digest=digest,
                     content=content,
                 )
@@ -96,7 +97,7 @@ def _read(request):
 
 
 def _own(using, site, request):
-    return Attachment.objects.using(using).filter(workspace=site.get_workspace(request), actor=str(request.user.pk))
+    return Attachment.objects.using(using).filter(workspace=site.get_workspace(request), actor=account_id(request))
 
 
 def _forget_old_ones(using):

@@ -6,13 +6,13 @@
   "taken_at": "2026-12-28T08:15:30.250000Z",
   "records": [
     {
-      "id": "17",
+      "id": "17", "incarnation": "04a9efaf-917b-4c63-99cc-b9a8b7b1a142",
       "revision": "17",
       "values": {"asset_label": "Pump 3", "due_at": "2026-12-28T09:00:00Z", "status": "assigned"},
       "actions": ["inspect"]
     },
     {
-      "id": "18",
+      "id": "18", "incarnation": "04a9efaf-917b-4c63-99cc-b9a8b7b1a143",
       "revision": "1",
       "values": {"asset_label": "Каиш 皮带", "due_at": "2026-12-28T10:30:00Z", "status": "assigned"},
       "actions": []

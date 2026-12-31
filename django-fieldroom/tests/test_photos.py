@@ -156,7 +156,9 @@ class CommandWithPhotosTests(PhotoTestCase):
             )
             answers = {"result": "pass", "photos": photos}
             path = INSPECT.replace("17", str(job.pk))
-            self.accepted(self.send(path=path, command_id=str(uuid.uuid4()), answers=answers))
+            self.accepted(
+                self.send(path=path, incarnation=str(job.incarnation), command_id=str(uuid.uuid4()), answers=answers)
+            )
         self.assertEqual(InspectionPhoto.objects.count(), 0)
 
     def test_photos_of_somebody_else(self):

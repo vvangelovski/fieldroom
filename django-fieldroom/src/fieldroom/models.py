@@ -33,6 +33,7 @@ class Receipt(models.Model):
     workspace = models.CharField(max_length=100)
     actor = models.CharField("account", max_length=100)
     command_id = models.UUIDField()
+    incarnation = models.UUIDField(null=True, editable=False)
     resource = models.CharField(max_length=50)
     record_id = models.CharField(max_length=255)
     action = models.CharField(max_length=50)
@@ -52,4 +53,19 @@ class Receipt(models.Model):
         return f"{self.resource}/{self.record_id} {self.action}: {self.outcome}"
 
     def describe(self):
-        return {"command_id": str(self.command_id), "outcome": self.outcome, "revision": self.revision}
+        return {
+            "intent": self.fingerprint,
+            "command_id": str(self.command_id),
+            "outcome": self.outcome,
+            "revision": self.revision,
+        }
+
+
+class AccountRotation(models.Model):
+    """The next lifetime of a retired user key, kept on the authentication database."""
+
+    user_key = models.CharField(max_length=100, primary_key=True)
+    generation = models.UUIDField(unique=True, editable=False)
+
+    def __str__(self):
+        return self.user_key

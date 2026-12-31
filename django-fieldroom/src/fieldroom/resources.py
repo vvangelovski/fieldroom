@@ -47,6 +47,14 @@ class Resource:
         """The records that this request's user may see. There's no default, so nobody publishes all by accident."""
         raise NotImplementedError(f"{type(self).__name__} needs get_queryset(request)")
 
+    def get_receipt_queryset(self, request):
+        """Records whose history is visible, including any completed records explicitly allowed."""
+        return self.get_queryset(request)
+
+    def has_deleted_receipt_permission(self, request, receipt):
+        """Whether the original actor can retrieve the receipt after a deleting action."""
+        return False
+
     def has_action_permission(self, request, record, action):
         """Whether this request's user may do `action` with this record, which get_queryset() returned.
 

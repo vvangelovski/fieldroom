@@ -4,6 +4,7 @@
   "not_allowed": {"status": 403, "body": {"error": {"code": "not_allowed", "message": "You can't do this with this record."}}},
   "not_found": {"status": 404, "body": {"error": {"code": "not_found", "message": "There's nothing here for you."}}},
   "stale_revision": {"status": 409, "body": {"error": {"code": "stale_revision", "message": "The record changed since."}}},
+  "stale_incarnation": {"status": 409, "body": {"error": {"code": "stale_incarnation", "message": "This record was replaced. Review the original answers."}}},
   "command_id_reused": {"status": 409, "body": {"error": {"code": "command_id_reused", "message": "This id was used for another command."}}},
   "unsupported_action_version": {"status": 409, "body": {"error": {"code": "unsupported_action_version", "message": "This form changed.", "supported": 2}}},
   "too_many_records": {"status": 409, "body": {"error": {"code": "too_many_records", "message": "More than 250 records are assigned to you.", "limit": 250}}},

@@ -1,12 +1,16 @@
 {
   "command": {
     "command_id": "74f54bc7-a280-4f97-9da7-63d7d51908a8",
+    "workspace": "default",
+    "account_id": "7",
+    "incarnation": "04a9efaf-917b-4c63-99cc-b9a8b7b1a142",
     "base_revision": "17",
     "action_version": 1,
     "answers": {"result": "repair", "notes": "Replace belt"}
   },
   "receipt": {
     "command_id": "74f54bc7-a280-4f97-9da7-63d7d51908a8",
+    "intent": "0fc9023f9294bb39d8ee9b0a5fb92e9e346b76da58f9eb97604423b5ed5c8d3a",
     "outcome": "accepted",
     "revision": "18"
   }

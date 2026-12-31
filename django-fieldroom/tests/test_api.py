@@ -29,7 +29,13 @@ class ApiTestCase(TestCase):
         users = get_user_model().objects
         cls.ana, cls.boris = users.create_user("ana", pk=7), users.create_user("boris", pk=8)
         cls.job = WorkOrder.objects.create(
-            pk=17, asset_label="Pump 3", due_at=DUE, technician=cls.ana, revision=17, dispatcher_notes="Rude customer"
+            incarnation=example("command.json")["command"]["incarnation"],
+            pk=17,
+            asset_label="Pump 3",
+            due_at=DUE,
+            technician=cls.ana,
+            revision=17,
+            dispatcher_notes="Rude customer",
         )
 
     def get(self, path, headers=ANA, status=200):
@@ -105,7 +111,11 @@ class SnapshotTests(ApiTestCase):
 
     def test_it_s_the_example(self):
         WorkOrder.objects.create(
-            pk=18, asset_label="Каиш 皮带", due_at=DUE + timedelta(minutes=90), technician=self.ana
+            incarnation=example("snapshot.json")["records"][1]["incarnation"],
+            pk=18,
+            asset_label="Каиш 皮带",
+            due_at=DUE + timedelta(minutes=90),
+            technician=self.ana,
         )
         expected = example("snapshot.json")
         allowed = lambda self, request, record, action: record.pk == 17  # noqa: E731

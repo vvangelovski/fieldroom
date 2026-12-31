@@ -63,6 +63,17 @@ def _check_fields(resource, error):
                 "Add a PositiveIntegerField that every write advances, or name yours in 'revision_field'.",
             )
         )
+    identity = _model_field(model, "incarnation")
+    if (
+        not isinstance(identity, models.UUIDField)
+        or identity.null
+        or identity.editable
+        or not identity.unique
+        or identity.primary_key
+    ):
+        found.append(
+            error(21, f"{model.__name__} needs a unique, non-editable incarnation UUID separate from its key.")
+        )
     for option in ("fields", "list_display"):
         value = getattr(resource, option)
         if not (isinstance(value, (list, tuple)) or (option == "list_display" and value is None)):
@@ -74,7 +85,7 @@ def _check_fields(resource, error):
         field = _model_field(model, name)
         if field is None:
             found.append(error(6, f"'fields' names {name!r}, which isn't a field of {model.__name__}."))
-        elif field.primary_key or name == resource.revision_field:
+        elif field.primary_key or name in (resource.revision_field, "incarnation"):
             found.append(error(7, f"'fields' names {name!r}, which is always sent.", "Remove it from 'fields'."))
         elif model_kind(field) is None:
             found.append(error(8, f"{name!r} is a {type(field).__name__}, which apps can't show."))

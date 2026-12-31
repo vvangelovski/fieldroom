@@ -31,7 +31,10 @@ class MyJobs(Resource):
         record_inspection(job=job, actor=request.user, **cleaned_data)
 ```
 
-- **Only what `fields` names leaves the server**, and only for the records that `get_queryset()` returns. Neither has a default.
+- **The model needs an immutable identity** such as
+  `incarnation = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)`.
+  Reserve it permanently at insertion. See [rollout](#incarnation-rollout-and-recovery).
+- **Only named values and protocol metadata leave the server**, and only for the records that `get_queryset()` returns. Neither has a default.
 - **The model needs a whole number that every write advances**, called `revision` unless you say otherwise. It keeps somebody from overwriting a
   change they haven't seen. That includes writes in the admin, `queryset.update()` and `bulk_update()`, which don't call `save()`.
 - **The action calls your service**, which decides if the change is allowed. Raise a `ValidationError` for what the person can correct, and
@@ -102,7 +105,7 @@ Two things can't be checked. If you order by something that a record has several
 by a window function in a scope that also joins several rows to a record, since a record could be missing then. `Exists()` avoids the join.
 
 A command is done once, however often it's sent. Its receipt is stored in the same transaction as your change, so `migrate` adds a table.
-[Record 10](../docs/adr/0010-receipts.md) has the order in which things are checked. **Use PostgreSQL** where two people can change the same
+[Record 14](../docs/adr/0014-command-intent.md) has the order in which things are checked. **Use PostgreSQL** where two people can change the same
 record: SQLite can't lock a row.
 
 ## Test
@@ -130,16 +133,100 @@ Installing this adapter registers nothing by itself.
 
 The experimental browser script at `fieldroom/outbox.js` in Django static
 files exposes `FieldroomOutbox(scope, stage, send)` as a class. Construct it
-with a distinct scope per workspace, user and resource. Save one submission
+with `{name, workspace, account_id, resource}` from the original authenticated
+context. Use a distinct stable database name per server, workspace, account
+and resource. A legacy name string alone allows listing for recovery. Save one submission
 per record with `await box.save(record, action, answers, file)`. After restart,
 iterate `await box.list()` and call `await box.flush(item)` on retry.
-The application supplies an idempotent stage callback returning extra answer
-fields and a send callback returning a Fieldroom receipt. Both must reject
-failed requests. The upload receipt replaces the file before submission.
-A retry sends the same command id. Only a matching acceptance clears it.
+The application supplies an idempotent stage callback returning no changes
+to the answers and a send callback returning a Fieldroom receipt. Both must reject
+failed requests. For a single Blob, omit `answers.photos` at save. The queue
+computes its digest before saving and retains the original file until acceptance.
+Send `row.body` to the stored resource, id and action on the original server. When
+Django asks for missing attachments, reject with the parsed error body or an
+error carrying `code: "attachments_missing"`. Flush stages the retained file
+once more and retries the same envelope once. A changed answer, another
+refusal or a lost response leaves the entry pending. Older staged rows that
+already lost the file need an independently verified original if Django
+requests another upload. Never substitute another photo.
+Pass the original snapshot row to save. Keep its incarnation and revision unchanged. A retry sends the same command id. Only a matching acceptance clears it.
 
 This experiment needs HTTPS or localhost, IndexedDB and Web Locks. The
 browser can evict local data. The queue is unencrypted and does not manage
 identity, logout or conflicts. Use synthetic data. The lab retries whole
 uploads, with no partial byte resume. See the
 [maintenance example](https://github.com/vvangelovski/django-roomkit/tree/main/examples/maintenance).
+
+## Account lifetime upgrade
+
+Pause traffic, drain in-flight requests and back up accounts, Fieldroom tables
+and client stores together. Before applying `fieldroom.0003_account_rotation`:
+
+- Confirm that Django users and Fieldroom tables share the database. The
+  migration reads both. Split database deployments need a separately reviewed
+  ownership mapping before upgrade. Audit custom user ids for the reserved
+  `fr:` prefix and the 100-character limit. Resolve conflicts before migration.
+- Audit any primary keys already reassigned to different people. Quarantine
+  ambiguous receipts, photos and client queues before restoring access. The
+  migration rotates known orphan keys from receipts and uploads. It cannot
+  infer prior reuse of an occupied key or see a client-only draft.
+- Run `python manage.py migrate` before restarting workers. Keep the rotation
+  table with the accounts. This migration has no automatic reverse. Recover
+  from a consistent backup with writes stopped if it fails.
+- Use the opaque `account.id` and workspace returned by the server to select
+  the client store. Never infer identity from username or reuse an old queue
+  under a new id. Deleting the Django user through the ORM retires its key.
+  Direct SQL, external identities and imports bypassing deletion must prevent
+  key reuse. Invalidate sessions and finish outstanding requests before
+  changing account ownership.
+
+## Receipt and photo upgrade
+
+Follow the rollout below, including irreversible migrations
+`fieldroom.0004_receipt_incarnation` and, for inspections, `jobs.0004_transactional_photos`.
+Deploy the [new envelope and lookup header](../protocol/README.md#commands)
+together. Old receipt ids stay reserved with a null incarnation. Never infer
+their target from today's row or backfill an intent from a retry. If commands
+share an id, hold both for audit. Preserve all originals and their attachments.
+
+Use one writable database for all resources sharing a command namespace.
+Existing claims on other configured aliases are checked, but simultaneous
+claims across databases cannot be serialized. Keep workspace ids stable and
+never recycle them. Keep tenant and actor filters in `get_receipt_queryset`,
+which defaults to the resource query. Include completed work only where
+authorized. Current action permission still applies. Deletion history requires
+explicit `has_deleted_receipt_permission` and an absent key. Inspections allows
+the original scoped actor while that key is absent. A replacement blocks replay.
+
+## Incarnation rollout and recovery
+
+This is a breaking change to the unreleased v1 command envelope. The HTTP path stays the same.
+
+1. Pause submissions and all job writers. Drain in-flight requests. Back up the database,
+   receipts, attachments and client stores. Retire old server workers before resuming.
+2. Run `python manage.py migrate` on each affected database (use `--database` for its alias).
+   [Jobs migration 0003](../examples/inspections-server/jobs/migrations/0003_incarnation.py)
+   assigns a separate UUID to each existing row, then enforces uniqueness and reserves the
+   issued values. Verify the count, revision preservation, reservation coverage and triggers
+   on a restored copy before rollout. Recheck triggers after SQLite table rebuilds.
+   Keep the reservation table append-only for application writers. Never recycle identities
+   when importing data. Custom resources need equivalent enforcement. The migration is
+   irreversible. On failure keep writes paused and recover a consistent backup. After new
+   writes begin, reconcile new receipts and reservations before any restore. Never reopen
+   legacy writes against a database that may have reused keys.
+3. Deploy the server and updated static assets. Refresh clients and fetch fresh snapshots
+   for new work. No IndexedDB rewrite is needed. A legacy row or mismatched target stays
+   in `box.list()` and blocks another submission for that id. Flush stops before staging
+   or sending it. Keep the original account and workspace isolated.
+4. For uncertain work, look up the original command id under its original account and
+   workspace with the stored intent. Older claims require manual audit. A matching acceptance confirms only that
+   past operation. A missing receipt cannot rule out an in-flight write. Preserve the row,
+   answers and remaining files while an operator checks the original job and audit history.
+   Never add a guessed UUID, edit a queued command, discard the queue or automatically
+   copy answers to another job. After reconciliation, archive the original securely before
+   clearing a resolved item. If another inspection is needed, have the user verify the
+   current job and submit a new command with a fresh id. There is no automatic legacy
+   recovery or cancellation endpoint.
+
+The Rust example stores local drafts by opaque id. It has no server command queue.
+Treat these drafts as unbound work during any future import.

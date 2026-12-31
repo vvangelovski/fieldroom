@@ -1,4 +1,7 @@
+import uuid
+
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.db import models
 
 
@@ -12,6 +15,7 @@ class WorkOrder(models.Model):
         ASSIGNED = "assigned", "Assigned"
         INSPECTED = "inspected", "Inspected"
 
+    incarnation = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     asset_label = models.CharField("equipment", max_length=200)
     due_at = models.DateTimeField("due")
     status = models.CharField(max_length=20, choices=Status, default=Status.ASSIGNED)
@@ -47,7 +51,25 @@ class Inspection(models.Model):
 
 class InspectionPhoto(models.Model):
     inspection = models.ForeignKey(Inspection, models.CASCADE, related_name="photos")
-    file = models.FileField(upload_to="inspections/")
+    legacy_file = models.FileField(db_column="file", upload_to="inspections/", blank=True, editable=False)
+    content = models.BinaryField(null=True)
+    filename = models.CharField(max_length=100, blank=True, editable=False)
 
     def __str__(self):
         return self.file.name
+
+    @property
+    def file(self):
+        """Open new content from its owning row. Never reuse a legacy storage path for new bytes."""
+        if self.content is None:
+            return self.legacy_file
+        return ContentFile(bytes(self.content), name=self.filename)
+
+
+class IssuedIncarnation(models.Model):
+    """Permanent reservation, including after the work order is gone."""
+
+    token = models.UUIDField(primary_key=True, editable=False)
+
+    def __str__(self):
+        return str(self.token)

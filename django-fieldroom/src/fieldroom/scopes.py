@@ -6,13 +6,13 @@ from django.db.models import F, QuerySet, Window
 from django.db.models.functions import RowNumber
 
 
-def get_scope(resource, request):
+def get_scope(resource, request, *, receipts=False):
     """The records that this request's user may see, as a queryset of the resource's own model.
 
     The system checks can't look at it, because it depends on the request. A mistake here could send records of
     another model whose fields happen to have the same names.
     """
-    scope = resource.get_queryset(request)
+    scope = resource.get_receipt_queryset(request) if receipts else resource.get_queryset(request)
     if not isinstance(scope, QuerySet):
         raise _mistake(resource, f"has to return a queryset, not {type(scope).__name__}")
     # A proxy is another model here. It can have its own rules, and a permission may rely on its methods.

@@ -8,6 +8,7 @@ from django.forms.utils import pretty_name
 from django.utils.text import capfirst
 
 from . import protocol
+from .accounts import account_id
 from .fields import form_kind, model_kind
 
 
@@ -27,7 +28,7 @@ def describe_account(site, request):
     """Whose data it is. An app stores nothing without it."""
     return {
         "workspace": site.get_workspace(request),
-        "account": {"id": str(request.user.pk), "label": request.user.get_username()},
+        "account": {"id": account_id(request), "label": request.user.get_username()},
     }
 
 

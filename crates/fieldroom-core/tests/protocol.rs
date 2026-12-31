@@ -81,3 +81,18 @@ fn ids_that_only_look_alike_are_different_records() {
         assert_eq!((draft.answers, draft.version), (json!(id), 1), "{id:?}");
     }
 }
+
+/// Both wire examples refer to the same original record, even when a photo is retried.
+#[test]
+fn commands_bind_the_snapshot_incarnation() {
+    let snapshot = example("snapshot.json");
+    let records = &snapshot["records"];
+    let identity = records[0]["incarnation"].as_str().unwrap();
+    assert!(!identity.is_empty());
+    assert_ne!(records[1]["incarnation"], identity);
+    for name in ["command.json", "photos.json"] {
+        let wire = example(name);
+        assert_eq!(wire["command"]["incarnation"], identity);
+        assert_eq!(wire["command"]["base_revision"], records[0]["revision"]);
+    }
+}
